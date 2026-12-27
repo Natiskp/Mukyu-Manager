@@ -1,0 +1,54 @@
+MUKYU MANAGER - BETA 0.1.0
+==========================
+
+Gerenciador de mods para Touhou Koumakyou: New Classic (Steam).
+
+COMO USAR
+1. Extraia o ZIP e abra MukyuManager.exe.
+   Na primeira abertura, o programa prepara automaticamente o thdat-nc
+   para trabalhar com texturas, efeitos sonoros e textos.
+2. Na Página Inicial, confira a pasta do Touhou New Classic.
+3. Em Meus Mods, importe um ZIP / 7Z / RAR, marque os mods desejados
+   e clique em Salvar. Feche o jogo antes de aplicar alterações.
+4. Em Criar Mods, você pode criar música, efeitos sonoros, textura, texto ou combinar
+   vários tipos de conteúdo em um único pacote.
+5. Em Meus Mods > Editar, carregue um pacote existente nos editores.
+   Altere suas faixas, texturas, textos, nome ou capa e salve o pacote.
+   Se ele estiver ativo, clique em Salvar para aplicar as alterações no jogo.
+6. Em Perfis, salve uma seleção de mods e alterne entre conjuntos.
+
+ÁUDIO, TEXTURAS E TEXTOS
+- Ouça as faixas do jogo e dos mods diretamente no gerenciador.
+- Exporte efeitos em WAV e importe WAV, MP3, FLAC ou OGG Vorbis.
+  A conversão mantém a taxa de amostragem e canais do efeito original.
+- Exporte texturas em PNG ou DDS. Mantenha as dimensões do PNG.
+  A conversão automática preserva os parâmetros do DDS original.
+- A tabela de localização permite editar diálogos, finais, menus e outros
+  textos por idioma. Preserve marcadores e quebras de linha.
+- Textos desenhados em imagens são editáveis pelo editor de texturas.
+- Para manipular os DAT, esta versão utiliza o thdat-nc.exe verificado.
+  Se ainda não estiver instalado, o programa baixa a versão verificada do
+  repositório do autor e guarda em %LocalAppData%\MukyuManager\Tools.
+  Uma conexão com a internet é necessária para o primeiro download.
+  Se necessário, use Tentar instalar novamente na Página Inicial.
+
+COMO DESFAZER
+Desmarque os mods em Meus Mods e clique em Salvar, ou use Restaurar
+originais. O gerenciador restaura os arquivos registrados em seus backups.
+Se a Steam atualizou o jogo ou algum arquivo sofreu alteração externa,
+confira as mensagens do programa antes de aplicar novamente.
+
+O QUE ELE MEXE
+- data\bgm e data\bgm2, para música.
+- data\th06MD.dat, para loops personalizados compatíveis.
+- DAT de texturas, efeitos sonoros e localização, conforme o conteúdo selecionado.
+- Os backups e a configuração ficam em %AppData%\MukyuManager.
+
+REQUISITOS
+Windows 10 ou 11 (64 bits). A versão pública inclui o .NET Desktop Runtime 10. Para MP3 e FLAC, o Windows precisa ter Media
+Foundation (as edições N podem não incluir o recurso).
+
+Projeto de fãs, sem ligação com ZUN, Team Shanghai Alice ou Valve.
+
+
+

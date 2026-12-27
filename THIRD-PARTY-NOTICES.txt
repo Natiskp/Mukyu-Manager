@@ -1,0 +1,19 @@
+Mukyu Manager 0.1.0 Beta — Windows x64
+
+Third-party software included in MukyuManager.exe:
+.NET Runtime / Windows Desktop 10.0.15 — Microsoft and contributors (MIT)
+BCnEncoder.Net 2.3.0 — Nominom (MIT OR Unlicense)
+CommunityToolkit.HighPerformance 8.4.0 — .NET Foundation and contributors (MIT)
+MessagePack 4.1.2 — Cysharp / neuecc and contributors (MIT)
+SerializerFoundation 1.4.2 — Cysharp and contributors (MIT)
+SharpCompress 0.48.0 — Adam Hathcock and contributors (MIT)
+NAudio and modules 2.2.1 — Mark Heath and contributors (MIT)
+NVorbis 0.10.5 — NVorbis contributors (see included license)
+Concentus 2.2.2 — Concentus contributors (see included license)
+
+Full license texts and third-party notices are in LICENSES.
+
+External tool (obtained separately from its author):
+thdat-nc by Renko6626 — https://github.com/Renko6626/thdat-nc
+Verified build: commit 3c0fe9142b106c4098c257db811bca2cf90adce3.
+SHA256: EE83919135BA4EF5C571582B4BB473AD62FA7ABDD2BF07847829EA9EF26242A4.

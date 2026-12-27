@@ -1,0 +1,26 @@
+# Build output and local IDE settings
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.pdb
+
+# Local distribution packages
+/dist/
+
+# Local game files, dependencies and personal mod data
+thdat-nc.exe
+*.dat
+*.dds
+*.opus
+*.pos
+*.wav
+*.mp3
+*.flac
+*.ogg
+Backups/
+ImportedMods/
+settings.json
+install-state.json
