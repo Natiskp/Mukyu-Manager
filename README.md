@@ -9,7 +9,7 @@ Mukyu Manager is an open-source mod manager for the **Touhou Project shoot 'em u
 | Game | Support |
 | --- | --- |
 | Touhou Koumakyou: New Classic (Steam) | Supported |
-| Other Touhou shmups | Planned |
+| Other Touhou games | Planned |
 
 The current beta supports Touhou Koumakyou: New Classic. Support for additional shoot 'em up titles is planned for future releases. Fighting games and other spin-offs outside the shmup genre are outside the current scope.
 
