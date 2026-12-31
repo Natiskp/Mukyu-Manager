@@ -68,7 +68,7 @@ This project is a beta. Attack previews interpret game scripts and may differ fr
 
 ## Credits and license
 
-Developed by **Natiskp**, with assistance from AI. Special thanks to **JonarasGames** and to [Renko6626](https://github.com/Renko6626/thdat-nc) for thdat-nc.
+Developed by **Natiskp**, with assistance from AI. Special thanks to **JonarasGames**, **GH** and to [Renko6626](https://github.com/Renko6626/thdat-nc) for thdat-nc.
 
 Mukyu Manager is licensed under the [MIT License](LICENSE). Third-party libraries retain their own licenses. See [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
