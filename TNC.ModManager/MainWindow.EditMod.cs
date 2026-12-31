@@ -12,11 +12,27 @@ public partial class MainWindow
     private readonly ObservableCollection<LoopOverride> editExtraLoops = new();
 
     private bool HasDraft => pendingTracks.Count > 0 || pendingTextures.Count > 0 ||
-        gameTextRows.Any(r => r.Value != r.Original) || editExtraLoops.Count > 0 || pendingEffects.Count > 0;
+        gameTextRows.Any(r => r.Value != r.Original) || editExtraLoops.Count > 0 || pendingEffects.Count > 0 || pendingDialogueEdits.Count > 0 || pendingAttackChanges.Count > 0;
 
     private void RefreshEditMode()
     {
         bool editing = editingModFolder != null;
+        var editLabels = new (string Key, string Text)[]
+        {
+            ("T004", "⚒   Editar mod"),
+            ("T036", "Editar mod"),
+            ("T037", "Adicione ou altere músicas, efeitos sonoros, imagens, textos e ataques do mod."),
+            ("T038", "Adicionar música"),
+            ("TX1", "Adicionar imagem"),
+            ("TX2", "Adicione ou altere projéteis, personagens, retratos e outras imagens do mod."),
+            ("GT1", "Adicionar texto"),
+            ("SE1", "Adicionar efeitos sonoros"),
+            ("AT1", "Adicionar ataques"),
+            ("MX2", "Adicione ou altere o conteúdo nos editores abaixo. Volte aqui para salvar as alterações do mod."),
+            ("MX4", "Voltar para mod combinado")
+        };
+        foreach (var (key, text) in editLabels)
+            Resources[key] = Loc.T(editing ? text : Loc.XamlTexts.First(item => item.Key == key).Text);
         CombinedTitle.Text = Loc.T(editing ? "Editar mod existente" : "Mod combinado");
         CombinedCreateButton.Content = Loc.T(editing ? "Salvar alterações do mod" : "Criar mod combinado");
         CancelEditButton.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
@@ -32,8 +48,15 @@ public partial class MainWindow
 
     private async void EditMod_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string folder }) return;
-        if ((HasDraft || editingModFolder != null) &&
+        if (!settings.DeveloperMode || sender is not Button { Tag: string folder }) return;
+        if (!CanCreateMods())
+        {
+            RefreshCreationAvailability();
+            MessageBox.Show(this, Loc.T("O Mukyu precisa reconhecer uma instalação válida do Touhou New Classic com seus arquivos originais para liberar os editores."),
+                Loc.T("Localize o jogo para criar mods"), MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if ((HasDraft || IsCombinedDraft) &&
             MessageBox.Show(this, Loc.T("Descartar o rascunho atual para editar outro mod?"),
                 Loc.T("Editar mod existente"), MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.No) != MessageBoxResult.Yes) return;
@@ -101,6 +124,7 @@ public partial class MainWindow
 
             ClearEditDraft();
             editingModFolder = folder;
+            CombinedForm.Visibility = Visibility.Visible;
             editingModsRoot = root;
             textureDraft = newDraft;
             newDraft = null;
@@ -111,6 +135,8 @@ public partial class MainWindow
             foreach (var texture in textures) pendingTextures.Add(texture);
             foreach (var loop in loops.Values) editExtraLoops.Add(loop);
             foreach (var change in content.TextChanges) textRows[(change.Key, change.Language)].Value = change.Value;
+            pendingDialogueEdits.AddRange(content.DialogueEdits);
+            pendingAttackChanges.AddRange(content.AttackChanges);
 
             CombinedName.Text = mods.FirstOrDefault(m => m.FolderName == folder)?.DisplayName ?? folder;
             CombinedIcon.Text = ModIcon.FindIconFile(path) ?? "";
@@ -142,7 +168,7 @@ public partial class MainWindow
 
     private void CancelEdit_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, Loc.T("Descartar as alterações deste mod?"), Loc.T("Editar mod existente"),
+        if (MessageBox.Show(this, Loc.T("Descartar as alterações deste mod?"), Loc.T(editingModFolder != null ? "Editar mod existente" : "Mod combinado"),
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         ClearEditDraft();
         RefreshEditMode();
@@ -151,6 +177,8 @@ public partial class MainWindow
 
     private void ClearEditDraft()
     {
+        combinedDraftStarted = false;
+        CombinedForm.Visibility = Visibility.Collapsed;
         editingModFolder = null;
         editingModsRoot = null;
         pendingTracks.Clear();
@@ -158,6 +186,14 @@ public partial class MainWindow
         pendingEffects.Clear();
         CleanupEffectDraft();
         editExtraLoops.Clear();
+        pendingDialogueEdits.Clear();
+        pendingAttackChanges.Clear();
+        AttackEditorHost.Visibility = Visibility.Collapsed;
+        AttackEditorHost.Content = null;
+        dialogueTextureEntries.Clear();
+        dialogueTrackKeys.Clear();
+        dialogueMusicEditor = false;
+        RefreshDialogueEvents();
         CleanupTextureDraft();
         foreach (var row in gameTextRows) row.Value = row.Original;
         CombinedName.Clear();

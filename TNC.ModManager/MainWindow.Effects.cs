@@ -19,8 +19,9 @@ public partial class MainWindow
     {
         string? label = entry.Name.ToLowerInvariant() switch
         {
-            "gun00.wav" => Loc.T("Tiro"),
-            "tan00.wav" or "tan01.wav" or "tan02.wav" => Loc.T("Disparo"),
+            "plst00.wav" => Loc.T("Tiro do personagem"),
+            "gun00.wav" => Loc.T("Selo Fantasioso (início)"),
+            "tan00.wav" or "tan01.wav" or "tan02.wav" => Loc.T("Disparo inimigo"),
             "lazer00.wav" or "lazer01.wav" => "Laser",
             "graze.wav" => "Graze",
             "powerup.wav" => "Power up",
@@ -44,7 +45,7 @@ public partial class MainWindow
         PendingEffectsList.ItemsSource = pendingEffects;
         EffectsCount.Text = Loc.F("{0} efeito(s) sonoro(s)", pendingEffects.Count);
         CreateEffectsButton.IsEnabled = pendingEffects.Count > 0;
-        CreateEffectsButton.Visibility = editingModFolder == null ? Visibility.Visible : Visibility.Collapsed;
+        CreateEffectsButton.Visibility = IsCombinedDraft ? Visibility.Collapsed : Visibility.Visible;
         RefreshCombinedDraft();
     }
 
@@ -65,7 +66,10 @@ public partial class MainWindow
             textureBusy = true;
             IsEnabled = false;
             var entries = await RunTextureWork(() => SoundEffectCatalog.Read(data));
-            EffectsList.ItemsSource = entries.Select(e => new EffectChoice(e, EffectLabel(e))).ToArray();
+            EffectsList.ItemsSource = entries
+                .OrderBy(e => e.Name.Equals("plst00.wav", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(e => new EffectChoice(e, EffectLabel(e))).ToArray();
             CreateMenuPanel.Visibility = Visibility.Collapsed;
             EffectsPanel.Visibility = Visibility.Visible;
             RefreshPendingEffects();
@@ -148,7 +152,11 @@ public partial class MainWindow
         catch (Exception ex) { MessageBox.Show(this, ex.Message, Loc.T("Criar efeitos sonoros")); }
     }
 
-    private async void AddEffect_Click(object sender, RoutedEventArgs e)
+    private async void AddEffect_Click(object sender, RoutedEventArgs e) => await AddEffectAsync(false);
+
+    private async void AddEditedEffect_Click(object sender, RoutedEventArgs e) => await AddEffectAsync(true);
+
+    private async Task AddEffectAsync(bool edit)
     {
         DirectoryInfo? temp = null;
         try
@@ -158,6 +166,12 @@ public partial class MainWindow
                 Loc.T("Confirmar importação"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             var dialog = new OpenFileDialog { Filter = Loc.T("Áudio (*.wav;*.mp3;*.flac;*.ogg)|*.wav;*.mp3;*.flac;*.ogg|Todos os arquivos (*.*)|*.*") };
             if (dialog.ShowDialog(this) != true) return;
+            AudioSelection? selection = null;
+            if (edit)
+            {
+                selection = await ShowAudioEditorAsync(dialog.FileName, EffectsPanel, false, null, SoundEffectCatalog.IsPlayerShot(entry));
+                if (selection == null) return;
+            }
             StopAudioPreview();
             var data = TextureData;
             temp = Directory.CreateTempSubdirectory("MukyuEffect-");
@@ -171,7 +185,8 @@ public partial class MainWindow
                 await RunTextureWork(() =>
                 {
                     TextureCatalog.Export(data, entry, original);
-                    SoundEffectCatalog.Convert(original, dialog.FileName, converted);
+                    SoundEffectCatalog.Convert(original, dialog.FileName, converted,
+                        selection?.TrimStart ?? 0, selection?.TrimEnd, selection?.Gain ?? 1);
                     return true;
                 });
             }
@@ -253,6 +268,11 @@ public partial class MainWindow
         effectAudioCache.Clear();
     }
 }
+
+
+
+
+
 
 
 

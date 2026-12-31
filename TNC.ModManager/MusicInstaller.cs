@@ -25,9 +25,11 @@ namespace TNC.ModManager
         public Dictionary<TextureEntry,string> Textures { get; } = new();
 
         public List<TextChange> TextChanges { get; } = new();
+        public List<DialogueEdit> DialogueEdits { get; } = new();
+        public List<AttackChange> AttackChanges { get; } = new();
         public Dictionary<TextureEntry,string> Effects { get; } = new();
 
-        public bool IsEmpty => Effects.Count == 0 && TextChanges.Count == 0 && Textures.Count == 0 && Tracks.Count == 0 && Loops.Count == 0;
+        public bool IsEmpty => AttackChanges.Count == 0 && DialogueEdits.Count == 0 && Effects.Count == 0 && TextChanges.Count == 0 && Textures.Count == 0 && Tracks.Count == 0 && Loops.Count == 0;
     }
 
     /// <summary>
@@ -70,6 +72,10 @@ namespace TNC.ModManager
 
                 if (name.Equals(GameText.PatchName, StringComparison.OrdinalIgnoreCase))
                     content.TextChanges.AddRange(GameText.ReadPatch(file));
+                else if (name.Equals(DialogueScript.PatchName, StringComparison.OrdinalIgnoreCase))
+                    content.DialogueEdits.AddRange(DialogueScript.ReadPatch(file));
+                else if (name.Equals(AttackPatch.PatchName, StringComparison.OrdinalIgnoreCase))
+                    content.AttackChanges.AddRange(AttackPatch.Read(file));
                 else if (name.EndsWith(".dds", StringComparison.OrdinalIgnoreCase))
                 {
                     var archive = TextureCatalog.Archives.FirstOrDefault(a => a.Equals(parent, StringComparison.OrdinalIgnoreCase));
@@ -126,6 +132,7 @@ namespace TNC.ModManager
             foreach (var pair in loops.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
                 content.Loops.Add(pair.Value);
 
+            AttackPatch.Validate(content.AttackChanges);
             return content;
         }
     }
@@ -186,6 +193,8 @@ namespace TNC.ModManager
         public int TextureCount { get; set; }
         public int EffectsApplied { get; set; }
         public int TextChangesApplied { get; set; }
+        public int DialogueEditsApplied { get; set; }
+        public int AttackChangesApplied { get; set; }
         public int ArchivesRestored { get; set; }
         public int Installed { get; set; }
 
@@ -305,7 +314,7 @@ namespace TNC.ModManager
         /// Deixa o jogo com exatamente os mods de música em selectedMods.
         /// Lança exceção, antes de mexer em qualquer arquivo, se algo estiver errado.
         /// </summary>
-        public InstallResult Apply(IReadOnlyCollection<string> selectedMods)
+        public InstallResult Apply(IReadOnlyCollection<string> selectedMods, bool requireRestoration = false)
         {
             if (Process.GetProcessesByName("th06nc").Length > 0)
                 throw new InvalidOperationException(
@@ -324,6 +333,9 @@ namespace TNC.ModManager
 
             var textures = new Dictionary<TextureEntry,string>();
             var textChanges = new Dictionary<(string Key, string Language), TextChange>();
+            var dialogueEdits = new List<DialogueEdit>();
+            var attackChanges = new List<AttackChange>();
+            var dialogueScenes = new HashSet<(int, string, int)>();
             var desiredLoops = new Dictionary<string, (string Mod, string Source)>(
                 StringComparer.OrdinalIgnoreCase);
 
@@ -331,6 +343,11 @@ namespace TNC.ModManager
             {
                 string modPath = ResolveModPath(mod);
                 MusicModContent content = MusicModScanner.Scan(modPath);
+
+                foreach (var scene in content.DialogueEdits.Select(e => (e.Stage, e.Route, e.Scene)).Distinct())
+                    if (!dialogueScenes.Add(scene)) throw new InvalidOperationException(Loc.T("Conflito de cena de diálogo."));
+                dialogueEdits.AddRange(content.DialogueEdits);
+                attackChanges.AddRange(content.AttackChanges);
 
                 foreach (var change in content.TextChanges)
                     if (!textChanges.TryAdd((change.Key, change.Language), change))
@@ -390,11 +407,17 @@ namespace TNC.ModManager
 
             byte[]? mdBase = loopPatcher.PrepareBase(loops, state);
             using var installer = new TextureInstaller(dataDir, backupRoot, state, () => SaveState(state));
-            installer.Prepare(textures, textChanges.Values);
+            DialogueScript.Validate(dialogueEdits);
+            AttackPatch.Validate(attackChanges);
+            installer.Prepare(textures, textChanges.Values, dialogueEdits, attackChanges);
+            result.AttackChangesApplied = installer.AttackChangesApplied;
             result.TextChangesApplied = installer.TextChangesApplied;
+            result.DialogueEditsApplied = installer.DialogueEditsApplied;
             result.TextureCount = installer.TexturesApplied;
             result.EffectsApplied = installer.EffectsApplied;
-            result.ArchivesRestored = state.Textures.Keys.Except(textures.Keys.Select(t => t.Archive).Concat(textChanges.Count > 0 ? new[] { GameText.Entry.Archive } : Array.Empty<string>())).Count();
+            result.ArchivesRestored = state.Textures.Keys.Except(textures.Keys.Select(t => t.Archive)
+                .Concat(textChanges.Count > 0 || dialogueEdits.Any(e => e.IsBox) ? new[] { GameText.Entry.Archive } : Array.Empty<string>())
+                .Concat(dialogueEdits.Count > 0 || attackChanges.Count > 0 ? new[] { "th06ST.dat" } : Array.Empty<string>())).Count();
 
             // 3. Restaura as faixas que estavam instaladas e não são mais desejadas.
             foreach (InstalledTrack installed in state.Tracks.ToList())
@@ -402,7 +425,7 @@ namespace TNC.ModManager
                 if (desired.ContainsKey(TrackKey(installed.Folder, installed.FileName)))
                     continue;
 
-                RestoreTrack(installed, result);
+                RestoreTrack(installed, result, requireRestoration);
 
                 state.Tracks.Remove(installed);
                 SaveState(state);
@@ -485,7 +508,7 @@ namespace TNC.ModManager
             }
 
             // 5. Loops da música (data\th06MD.dat).
-            loopPatcher.Apply(loops, mdBase, state, result, () => SaveState(state));
+            loopPatcher.Apply(loops, mdBase, state, result, () => SaveState(state), requireRestoration);
             installer.Apply();
 
             return result;
@@ -495,7 +518,7 @@ namespace TNC.ModManager
         // RESTORE
         // -------------------------
 
-        private void RestoreTrack(InstalledTrack track, InstallResult result)
+        private void RestoreTrack(InstalledTrack track, InstallResult result, bool requireRestoration)
         {
             string folder = track.Folder;
             string name = track.FileName;
@@ -516,12 +539,14 @@ namespace TNC.ModManager
                 {
                     if (!File.Exists(backup))
                     {
+                        if (requireRestoration) throw new IOException(Loc.T("Backup inválido. ") + backup);
                         result.Messages.Add(
                             Loc.F("{0}: o backup não foi encontrado. Use \"Verificar integridade ", label) +
                             Loc.T("dos arquivos locais\" na Steam para recuperar o original."));
                     }
                     else if (FileUtil.HashFile(backup) != track.OriginalSha256)
                     {
+                        if (requireRestoration) throw new IOException(Loc.T("Backup inválido. ") + backup);
                         result.Messages.Add(
                             Loc.F("{0}: o backup está corrompido e não foi usado. Use \"Verificar ", label) +
                             Loc.T("integridade dos arquivos locais\" na Steam para recuperar o original."));

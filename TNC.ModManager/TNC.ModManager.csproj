@@ -9,7 +9,7 @@
     <AssemblyName>MukyuManager</AssemblyName>
     <ApplicationIcon>Assets/MukyuManager.ico</ApplicationIcon>
     <Product>Mukyu Manager</Product>
-    <Version>0.1.0-beta</Version>
+    <Version>0.2.0-beta</Version>
     <Authors>Natiskp</Authors>
     <Copyright>Copyright (c) 2026 Natiskp</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

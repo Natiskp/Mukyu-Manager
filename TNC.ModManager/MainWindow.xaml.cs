@@ -49,13 +49,16 @@ namespace TNC.ModManager
         public MainWindow()
         {
             InitializeComponent();
+            PreviewKeyDown += HelpKeyDown;
+            InitializeAudioEditor();
+            InitializeDialoguePlayback();
             using (var license = typeof(MainWindow).Assembly.GetManifestResourceStream("MukyuManager.LICENSE"))
                 if (license != null)
                     using (var reader = new StreamReader(license))
                         ProjectLicenseText.Text = reader.ReadToEnd();
             defaultFontFamily = FontFamily;
             Closing += (_, e) => { if (textureBusy) e.Cancel = true; };
-            Closed += (_, _) => { CleanupTextureDraft(); CleanupAudio(); };
+            Closed += (_, _) => { CloseDialoguePreview(); CloseAudioEditor(); CleanupTextureDraft(); CleanupAudio(); };
 
             // Quando o usuário volta para o programa, confere de novo onde o jogo está
             // (a Steam pode ter movido a instalação enquanto o programa ficou aberto).
@@ -67,6 +70,7 @@ namespace TNC.ModManager
             applyingTheme = true;
             ThemeLightCheck.IsChecked = settings.LightTheme;
             ComicSansCheck.IsChecked = settings.ComicSans;
+            DeveloperModeCheck.IsChecked = settings.DeveloperMode;
             applyingTheme = false;
 
             ApplyTheme();
@@ -93,6 +97,8 @@ namespace TNC.ModManager
                 LanguageOverlay.Visibility = Visibility.Visible;
 
             ApplyLanguage();
+            InitializeContextualHelp();
+            RefreshCreationAvailability();
         }
 
         private sealed class AppSettings
@@ -108,6 +114,7 @@ namespace TNC.ModManager
             // Tema claro ligado nas configurações.
             public bool LightTheme { get; set; }
             public bool ComicSans { get; set; }
+            public bool DeveloperMode { get; set; }
 
             // Idioma do programa: "en" ou "pt". Vazio = ainda não escolhido (primeira vez).
             public string? Language { get; set; } = "en";
@@ -171,12 +178,29 @@ namespace TNC.ModManager
                    File.Exists(Path.Combine(path, "th06nc.exe"));
         }
 
+        private bool CanCreateMods()
+        {
+            if (string.IsNullOrWhiteSpace(settings.GamePath) || !IsLikelyGameFolder(settings.GamePath))
+                return false;
+            string data = Path.Combine(settings.GamePath, "data");
+            return TextureCatalog.Archives.All(archive => File.Exists(Path.Combine(data, archive)));
+        }
+
+        private void RefreshCreationAvailability()
+        {
+            bool available = CanCreateMods();
+            Resources["GameCreationAvailable"] = available;
+            Resources["GameCreationBlocked"] = available ? Visibility.Collapsed : Visibility.Visible;
+            RefreshContextualHelp();
+        }
+
         private void ShowGameLocation(
             string path,
             bool manual,
             bool valid,
             bool exists = true)
         {
+            RefreshCreationAvailability();
             if (!exists)
             {
                 GameStatusText.Text = Loc.T("Pasta do jogo não encontrada");
@@ -315,7 +339,7 @@ namespace TNC.ModManager
                         "common",
                         installDirectory);
 
-                    if (Directory.Exists(gamePath))
+                    if (IsLikelyGameFolder(gamePath))
                         return gamePath;
                 }
                 catch
@@ -344,6 +368,7 @@ namespace TNC.ModManager
                 settings.ManualGamePath = false;
                 SaveSettings();
 
+                RefreshCreationAvailability();
                 GameStatusText.Text = Loc.T("Jogo não encontrado");
                 GameStatusText.SetResourceReference(TextBlock.ForegroundProperty, "StatusWarn");
 
@@ -480,7 +505,12 @@ namespace TNC.ModManager
                 button.Tag is not string page)
                 return;
 
+            if (page == "Create" && !settings.DeveloperMode) return;
+            if (page == "Create") RefreshGameLocation(announce: false);
+
             StopAudioPreview();
+            CloseAudioEditor();
+            CloseDialoguePreview();
             // Atualiza a cor dos botões do menu.
             foreach (var item in NavMenuPanel.Children.OfType<Button>())
             {
@@ -542,6 +572,7 @@ namespace TNC.ModManager
                     CreditsPage.Visibility = Visibility.Visible;
                     break;
             }
+            RefreshContextualHelp();
         }
 
         // -------------------------
@@ -694,7 +725,7 @@ namespace TNC.ModManager
         // REMOVE MOD
         // -------------------------
 
-        private void RemoveMod_Click(
+        private async void RemoveMod_Click(
             object sender, RoutedEventArgs e)
         {
             if (sender is not Button button ||
@@ -733,30 +764,32 @@ namespace TNC.ModManager
                 return;
             }
 
-            if (settings.ActiveMods.Contains(modFolderName, StringComparer.OrdinalIgnoreCase))
-            {
-                MessageBox.Show(
-                    Loc.T("Este mod está aplicado no jogo.\n\n") +
-                    Loc.T("Desmarque-o e clique em Salvar antes de excluir."),
-                    Loc.T("Excluir mod"),
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-
-                return;
-            }
-
-            MessageBoxResult result = MessageBox.Show(
-                Loc.F("Tem certeza de que deseja excluir este mod?\n\n{0}\n\n", modFolderName) +
-                Loc.T("Os arquivos importados serão apagados permanentemente."),
-                Loc.T("Excluir mod"),
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
+            bool applied = settings.ActiveMods.Contains(modFolderName, StringComparer.OrdinalIgnoreCase);
+            string question = applied
+                ? Loc.F("Este mod está aplicado no jogo. Deseja desativá-lo e excluí-lo?\n\n{0}\n\n", modFolderName)
+                : Loc.F("Tem certeza de que deseja excluir este mod?\n\n{0}\n\n", modFolderName);
+            MessageBoxResult result = MessageBox.Show(this,
+                question + Loc.T("Os arquivos importados serão apagados permanentemente."),
+                Loc.T("Excluir mod"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
 
             if (result != MessageBoxResult.Yes)
                 return;
 
+            if (applied)
+            {
+                var remaining = settings.ActiveMods
+                    .Where(id => !string.Equals(id, modFolderName, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                if (!await ApplySelection(announce: true, selectionOverride: remaining, requireRestoration: true))
+                    return;
+
+                var item = mods.FirstOrDefault(m => string.Equals(m.FolderName, modFolderName, StringComparison.OrdinalIgnoreCase));
+                if (item != null) item.IsActive = false;
+            }
+
             try
             {
+                StopAudioPreview();
                 Directory.Delete(modPath, true);
 
                 LoadImportedMods();
@@ -877,14 +910,18 @@ namespace TNC.ModManager
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
 
+        private bool updatingModSelection;
+
         private void ModItem_PropertyChanged(
             object? sender, PropertyChangedEventArgs e)
         {
-            UpdateSelectionStatus();
+            if (!updatingModSelection) UpdateSelectionStatus();
         }
 
         private void UpdateSelectionStatus()
         {
+            SelectAllModsButton.IsEnabled = mods.Any(mod => mod.IsCompatible && !mod.IsActive);
+            DeselectAllModsButton.IsEnabled = mods.Any(mod => mod.IsActive);
             var saved = new HashSet<string>(
                 settings.ActiveMods, StringComparer.OrdinalIgnoreCase);
 
@@ -903,7 +940,7 @@ namespace TNC.ModManager
                 unsaved || conflict != null ? "StatusWarn" : "TextMuted");
         }
 
-        private async Task<bool> ApplySelection(bool announce)
+        private async Task<bool> ApplySelection(bool announce, IReadOnlyCollection<string>? selectionOverride = null, bool requireRestoration = false)
         {
             // O jogo pode ter sido movido para outro disco desde a última conferência.
             RefreshGameLocation(announce: false);
@@ -923,7 +960,7 @@ namespace TNC.ModManager
 
             StopAudioPreview();
             SaveResultPanel.Visibility = Visibility.Collapsed;
-            List<string> selected = SelectedMods().ToList();
+            List<string> selected = selectionOverride?.ToList() ?? SelectedMods().ToList();
 
             try
             {
@@ -936,7 +973,7 @@ namespace TNC.ModManager
                 void BlockClose(object? source, CancelEventArgs args) => args.Cancel = true;
                 Closing += BlockClose;
                 InstallResult result;
-                try { result = await Task.Run(() => installer.Apply(selected)); }
+                try { result = await Task.Run(() => installer.Apply(selected, requireRestoration)); }
                 finally
                 {
                     Closing -= BlockClose;
@@ -969,6 +1006,10 @@ namespace TNC.ModManager
                         Loc.F("Loops restaurados: {0}", result.LoopsRestored);
                     if (result.EffectsApplied > 0)
                         text += "\n" + Loc.F("Efeitos sonoros aplicados: {0}", result.EffectsApplied);
+                    if (result.DialogueEditsApplied > 0)
+                        text += "\n" + Loc.F("Alterações de diálogo aplicadas: {0}", result.DialogueEditsApplied);
+                    if (result.AttackChangesApplied > 0)
+                        text += "\n" + (Loc.English ? $"Attack changes applied: {result.AttackChangesApplied}" : $"Alterações de ataque aplicadas: {result.AttackChangesApplied}");
                     if (result.TextChangesApplied > 0)
                         text += "\n" + Loc.F("Textos aplicados: {0}", result.TextChangesApplied);
                     if (result.TextureCount + result.ArchivesRestored > 0)
@@ -1019,14 +1060,24 @@ namespace TNC.ModManager
             }
         }
 
-        private async void RestoreAll_Click(object sender, RoutedEventArgs e)
+        private void SetAllModsSelected(bool active)
         {
-            if (MessageBox.Show(this, Loc.T("Desativar todos os mods e restaurar os arquivos originais do jogo?"),
-                Loc.T("Restaurar originais"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
-                return;
-            foreach (var mod in mods) mod.IsActive = false;
-            await ApplySelection(announce: true);
+            updatingModSelection = true;
+            try
+            {
+                foreach (var mod in mods)
+                    mod.IsActive = active && mod.IsCompatible;
+            }
+            finally
+            {
+                updatingModSelection = false;
+                UpdateSelectionStatus();
+            }
         }
+
+        private void DeselectAllMods_Click(object sender, RoutedEventArgs e) => SetAllModsSelected(false);
+
+        private void SelectAllMods_Click(object sender, RoutedEventArgs e) => SetAllModsSelected(true);
 
         private async void Save_Click(object sender, RoutedEventArgs e)
         {
@@ -1090,7 +1141,7 @@ namespace TNC.ModManager
 
         private void SetModImage_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is not Button button || button.Tag is not string modFolderName)
+            if (!settings.DeveloperMode || sender is not Button button || button.Tag is not string modFolderName)
                 return;
 
             string modPath = Path.GetFullPath(Path.Combine(ModsFolder, modFolderName));
@@ -1361,7 +1412,7 @@ namespace TNC.ModManager
 
         private void ExportMod_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is not Button button || button.Tag is not string modFolderName)
+            if (!settings.DeveloperMode || sender is not Button button || button.Tag is not string modFolderName)
                 return;
 
             string modPath = Path.GetFullPath(Path.Combine(ModsFolder, modFolderName));
@@ -1447,14 +1498,20 @@ namespace TNC.ModManager
             RefreshTextureCategories();
             RefreshArchiveToolStatus();
             RefreshEffectLabels();
+            RefreshPendingEffects();
+            RefreshMusicTrim();
             RefreshGameTextCategories();
-            RefreshEditMode();
+            RefreshDialogueLanguage();
+            RefreshAttackLanguage();
             RefreshProfiles();
             RefreshCombinedDraft();
 
             foreach (var (key, text) in Loc.XamlTexts)
                 Resources[key] = Loc.T(text);
 
+            if (HelpPanel.Visibility == Visibility.Visible) RefreshHelpTopics((HelpTopicBox.SelectedItem as HelpTopic)?.Id);
+            RefreshEditMode();
+            ApplyDeveloperMode();
             UpdateLanguageButtons();
 
             // Textos montados no código precisam ser refeitos no novo idioma.
@@ -1572,6 +1629,23 @@ namespace TNC.ModManager
             FontFamily = settings.ComicSans ? new FontFamily("Comic Sans MS") : defaultFontFamily ?? SystemFonts.MessageFontFamily;
         }
 
+        private void ApplyDeveloperMode()
+        {
+            Resources["DeveloperVisibility"] = settings.DeveloperMode ? Visibility.Visible : Visibility.Collapsed;
+            Resources["T020"] = Loc.T(settings.DeveloperMode
+                ? "Você ainda não tem mods. Importe um em Meus Mods ou crie um em Criar Mods."
+                : "Você ainda não tem mods. Importe um em Meus Mods.");
+        }
+
+        private void DeveloperModeChanged(object sender, RoutedEventArgs e)
+        {
+            if (applyingTheme) return;
+            settings.DeveloperMode = DeveloperModeCheck.IsChecked == true;
+            ApplyDeveloperMode();
+            try { SaveSettings(); }
+            catch (IOException ex) { MessageBox.Show(this, ex.Message, Loc.T("Configurações")); }
+        }
+
         private void ComicSans_Changed(object sender, RoutedEventArgs e)
         {
             if (applyingTheme) return;
@@ -1639,6 +1713,8 @@ namespace TNC.ModManager
 
         private void OpenCreateMusic_Click(object sender, RoutedEventArgs e)
         {
+            dialogueMusicEditor = false;
+            UpdatePendingUi();
             CreateMenuPanel.Visibility = Visibility.Collapsed;
             CreateMusicPanel.Visibility = Visibility.Visible;
         }
@@ -1646,6 +1722,16 @@ namespace TNC.ModManager
         private void BackToCreateMenu_Click(object sender, RoutedEventArgs e)
         {
             StopAudioPreview();
+            if (dialogueMusicEditor && CreateMusicPanel.Visibility == Visibility.Visible)
+            {
+                dialogueMusicEditor = false;
+                CreateMusicPanel.Visibility = Visibility.Collapsed;
+                TextEditorPanel.Visibility = Visibility.Visible;
+                UpdatePendingUi();
+                ShowGameText();
+                return;
+            }
+            AttackEditorHost.Visibility = Visibility.Collapsed;
             EffectsPanel.Visibility = Visibility.Collapsed;
             TextEditorPanel.Visibility = Visibility.Collapsed;
             TexturePanel.Visibility = Visibility.Collapsed;
@@ -1665,10 +1751,28 @@ namespace TNC.ModManager
             if (dialog.ShowDialog() == true)
             {
                 CreateAudioBox.Text = dialog.FileName;
+                ResetMusicTrim();
 
                 if (string.IsNullOrWhiteSpace(CreateNameBox.Text))
                     CreateNameBox.Text = Path.GetFileNameWithoutExtension(dialog.FileName);
             }
+        }
+
+        private void CreateAudioBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (ClearAudioButton != null)
+                ClearAudioButton.IsEnabled = !string.IsNullOrWhiteSpace(CreateAudioBox.Text);
+        }
+
+        private void ClearAudio_Click(object sender, RoutedEventArgs e)
+        {
+            StopAudioPreview();
+            CreateAudioBox.Clear();
+            ResetMusicTrim();
+            CreateLoopCheck.IsChecked = true;
+            CreateLoopStartBox.Text = "0";
+            CreateLoopEndBox.Clear();
+            MusicAudioStatus.Text = "";
         }
 
         private static bool TryParseSeconds(string text, out double seconds)
@@ -1698,17 +1802,21 @@ namespace TNC.ModManager
 
         private void UpdatePendingUi()
         {
-            bool any = pendingTracks.Count > 0;
+            dialogueTrackKeys.RemoveWhere(key => !pendingTracks.Any(item => (item.Request.TrackNumber, item.Request.Target) == key));
+            var visibleTracks = IsCombinedDraft ? pendingTracks.ToArray() :
+                pendingTracks.Where(item => IsDialogueTrack(item) == dialogueMusicEditor).ToArray();
+            PendingTracksList.ItemsSource = visibleTracks;
+            bool any = visibleTracks.Length > 0;
 
             PendingTracksList.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
             PendingEmptyText.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
 
             CreateModButton.IsEnabled = any;
-            CreateModButton.Visibility = editingModFolder == null ? Visibility.Visible : Visibility.Collapsed;
+            CreateModButton.Visibility = IsCombinedDraft || dialogueMusicEditor ? Visibility.Collapsed : Visibility.Visible;
             RefreshCombinedDraft();
 
             CreateModButton.Content = any
-                ? Loc.F("Converter e criar mod ({0} faixa(s))", pendingTracks.Count)
+                ? Loc.F("Converter e criar mod ({0} faixa(s))", visibleTracks.Length)
                 : Loc.T("Converter e criar mod");
         }
 
@@ -1758,7 +1866,7 @@ namespace TNC.ModManager
         // Texto de uma faixa na lista do mod que está sendo criado.
         private static string BuildPendingDisplay(ModTrackRequest request)
         {
-            if (request.AlreadyEncoded)
+            if (request.AlreadyEncoded && !request.SetLoop)
                 return $"{TrackLabel(request.TrackNumber)}  ·  {TargetName(request.Target)}  ·  " +
                     Loc.T("Faixa existente") + (request.ExistingLoopPath == null ? "" : "  ·  " + Loc.T("loop personalizado"));
             string loopText = !request.SetLoop
@@ -1769,7 +1877,9 @@ namespace TNC.ModManager
 
             return
                 $"{TrackLabel(request.TrackNumber)}  ·  {TargetName(request.Target)}  ·  " +
-                $"{Path.GetFileName(request.AudioPath)}  ·  {loopText}";
+                $"{Path.GetFileName(request.AudioPath)}  ·  {loopText}" +
+                (request.TrimEndSeconds.HasValue ? "  ·  " + Loc.F("Corte: {0} – {1}",
+                    AudioWaveformView.FormatTime(request.TrimStartSeconds), AudioWaveformView.FormatTime(request.TrimEndSeconds.Value)) : "");
         }
 
         private void AddTrack_Click(object sender, RoutedEventArgs e)
@@ -1819,11 +1929,14 @@ namespace TNC.ModManager
             }
 
             var trackRequest = new ModTrackRequest(
-                trackNumber, target, audioPath, setLoop, loopStart, loopEnd);
+                trackNumber, target, audioPath, setLoop, loopStart, loopEnd,
+                TrimStartSeconds: musicTrimStart, TrimEndSeconds: musicTrimEnd, Gain: musicGain, Bpm: musicBpm, BeatOffset: musicBeatOffset, SnapBeats: musicSnapBeats);
 
             pendingTracks.Add(new PendingTrackItem(trackRequest, BuildPendingDisplay(trackRequest)));
+            if (dialogueMusicEditor) dialogueTrackKeys.Add((trackRequest.TrackNumber, trackRequest.Target));
 
             CreateAudioBox.Text = "";
+            ResetMusicTrim();
             CreateStatusText.Text = "";
 
             UpdatePendingUi();
@@ -1840,7 +1953,9 @@ namespace TNC.ModManager
 
         private async void CreateMod_Click(object sender, RoutedEventArgs e)
         {
-            if (pendingTracks.Count == 0)
+            if (dialogueMusicEditor) { BackToCreateMenu_Click(sender, e); return; }
+            var standalone = pendingTracks.Where(item => !IsDialogueTrack(item)).ToArray();
+            if (standalone.Length == 0)
             {
                 MessageBox.Show(
                     Loc.T("Adicione pelo menos uma faixa à lista primeiro."),
@@ -1864,7 +1979,7 @@ namespace TNC.ModManager
 
             var request = new ModCreateRequest(
                 CreateNameBox.Text,
-                pendingTracks.Select(p => p.Request).ToList(),
+                standalone.Select(p => p.Request).ToList(),
                 string.IsNullOrWhiteSpace(CreateImageBox.Text) ? null : CreateImageBox.Text.Trim());
 
             textureBusy = true;
@@ -1885,7 +2000,7 @@ namespace TNC.ModManager
 
                 LoadImportedMods();
 
-                pendingTracks.Clear();
+                foreach (var item in standalone) pendingTracks.Remove(item);
                 CreateNameBox.Text = "";
                 CreateImageBox.Text = "";
 
@@ -1923,6 +2038,8 @@ namespace TNC.ModManager
         }
     }
 }
+
+
 
 
 

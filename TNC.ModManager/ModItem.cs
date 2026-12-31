@@ -48,12 +48,16 @@ namespace TNC.ModManager
 
                 if (content.Effects.Count > 0)
                     parts.Add(Loc.F("{0} efeito(s) sonoro(s)", content.Effects.Count));
+                if (content.DialogueEdits.Count > 0)
+                    parts.Add(Loc.F("{0} alteração(ões) de diálogo", content.DialogueEdits.Count));
                 if (content.TextChanges.Count > 0)
                     parts.Add(Loc.F("{0} texto(s)", content.TextChanges.Count));
+                if (content.AttackChanges.Count > 0)
+                    parts.Add(Loc.English ? $"{content.AttackChanges.Count} attack changes" : $"{content.AttackChanges.Count} alterações de ataque");
                 if (content.Textures.Count > 0)
                     parts.Add(Loc.F("{0} textura(s)", content.Textures.Count));
 
-                Summary = (content.Textures.Count == 0 && content.TextChanges.Count == 0 && content.Effects.Count == 0 ? Loc.T("Música: ") : "") + string.Join(", ", parts);
+                Summary = (content.Textures.Count == 0 && content.TextChanges.Count == 0 && content.Effects.Count == 0 && content.DialogueEdits.Count == 0 && content.AttackChanges.Count == 0 ? Loc.T("Música: ") : "") + string.Join(", ", parts);
             }
         }
 

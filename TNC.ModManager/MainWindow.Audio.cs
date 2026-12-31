@@ -59,10 +59,19 @@ public partial class MainWindow
         }
     }
 
-    private void PlayAudio(string path)
+    private void PlayAudio(string path, double trimStart = 0, double? trimEnd = null, double gain = 1)
     {
         StopAudioPreview();
         string label = Path.GetFileName(path);
+        if (trimStart > 0 || trimEnd.HasValue || gain != 1)
+        {
+            var audio = GameOpusConverter.AudioSource.Open(path);
+            ISampleProvider selection;
+            try { selection = AudioSlice.Apply(audio.Provider, trimStart, trimEnd, gain); }
+            catch { audio.Dispose(); throw; }
+            StartAudio(new SampleToWaveProvider(selection), audio, label);
+            return;
+        }
         if (Path.GetExtension(path).Equals(".opus", StringComparison.OrdinalIgnoreCase))
         {
             var opus = new GameOpusPreview(path);
@@ -113,7 +122,7 @@ public partial class MainWindow
         {
             var path = CreateAudioBox.Text.Trim();
             if (string.IsNullOrWhiteSpace(path)) throw new InvalidOperationException(Loc.T("Escolha um arquivo de áudio primeiro."));
-            PlayAudio(path);
+            PlayAudio(path, musicTrimStart, musicTrimEnd, musicGain);
         }
         catch (Exception ex) { ReportAudioError(ex); }
     }
@@ -121,7 +130,7 @@ public partial class MainWindow
     private void PreviewPendingTrack_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: PendingTrackItem item })
-            try { PlayAudio(item.Request.AudioPath); }
+            try { PlayAudio(item.Request.AudioPath, item.Request.TrimStartSeconds, item.Request.TrimEndSeconds, item.Request.Gain); }
             catch (Exception ex) { ReportAudioError(ex); }
     }
 
@@ -167,4 +176,6 @@ public partial class MainWindow
         ModAudioList.ItemsSource = null;
     }
 }
+
+
 

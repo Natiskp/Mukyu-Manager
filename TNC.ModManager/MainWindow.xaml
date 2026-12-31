@@ -2,6 +2,7 @@
 <Window x:Class="TNC.ModManager.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:TNC.ModManager" xmlns:sys="clr-namespace:System;assembly=mscorlib"
         Title="Mukyu Manager"
         Icon="Assets/MukyuManager.ico"
         Height="720" Width="1100"
@@ -13,6 +14,11 @@
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <Visibility x:Key="DeveloperVisibility">Collapsed</Visibility>
+        <Visibility x:Key="GameCreationBlocked">Visible</Visibility>
+        <sys:Boolean x:Key="GameCreationAvailable">False</sys:Boolean>
+        <Visibility x:Key="StandaloneModVisibility">Visible</Visibility>
+        <Visibility x:Key="MusicStandaloneVisibility">Visible</Visibility>
 
         <SolidColorBrush x:Key="WindowBg" Color="#101015"/>
         <SolidColorBrush x:Key="SidebarBg" Color="#191820"/>
@@ -111,10 +117,15 @@
             <DockPanel Margin="20" LastChildFill="False">
 
                 <StackPanel x:Name="NavMenuPanel" DockPanel.Dock="Top">
-                    <TextBlock Text="MUKYU"
-                               FontSize="27"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource AccentText}"/>
+                    <DockPanel>
+                        <Button x:Name="HelpButton" DockPanel.Dock="Right" Content="{DynamicResource HP1}"
+                                ToolTip="{DynamicResource HP2}" AutomationProperties.Name="{DynamicResource HP2}"
+                                Click="ToggleHelp_Click" Background="{DynamicResource AccentCardBg}"
+                                Foreground="{DynamicResource AccentText}" FontWeight="SemiBold"
+                                FontSize="12" Padding="8,6" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="MUKYU" FontSize="27" FontWeight="Bold"
+                                   Foreground="{DynamicResource AccentText}"/>
+                    </DockPanel>
 
                     <TextBlock Text="MANAGER"
                                FontSize="11"
@@ -146,7 +157,7 @@
                             HorizontalContentAlignment="Left"
                             Click="Navigation_Click"/>
 
-                    <Button Content="{DynamicResource T004}"
+                    <Button Content="{DynamicResource T004}" Visibility="{DynamicResource DeveloperVisibility}"
                             Tag="Create"
                             HorizontalContentAlignment="Left"
                             Click="Navigation_Click"/>
@@ -184,7 +195,7 @@
         </Border>
 
         <!-- CONTENT -->
-        <Grid Grid.Column="1">
+        <Grid Grid.Column="1" ClipToBounds="True">
 
             <!-- HOME -->
             <ScrollViewer x:Name="HomePage"
@@ -460,13 +471,11 @@
                                         Padding="14,12"/>
                             </Grid>
                         </Border>
-
-                        <Button Content="{DynamicResource EM6}" Click="RestoreAll_Click" HorizontalAlignment="Left" Margin="0,0,0,16"/>
                         <TextBlock x:Name="SelectionStatusText"
                                    Text="{DynamicResource T028}" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextMuted}"
                                    FontSize="12"
-                                   Margin="0,-8,0,15"/>
+                                   Margin="0,0,0,15"/>
 
                         <Border x:Name="SaveResultPanel" Visibility="Collapsed" Background="{DynamicResource PanelBg}"
                                 BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="8" Padding="15" Margin="0,0,0,15">
@@ -489,10 +498,14 @@
                                 <TextBlock x:Name="ModAudioStatus" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="{DynamicResource T029}"
-                                   FontSize="18"
-                                   FontWeight="Bold"
-                                   Margin="0,0,0,12"/>
+                        <WrapPanel Margin="0,0,0,6">
+                            <TextBlock Text="{DynamicResource T029}" FontSize="18" FontWeight="Bold"
+                                       VerticalAlignment="Center" Margin="0,0,16,6"/>
+                            <Button x:Name="DeselectAllModsButton" Content="{DynamicResource EM7}" ToolTip="{DynamicResource EM7Hint}"
+                                    Click="DeselectAllMods_Click" Padding="10,7" Margin="0,0,8,6" IsEnabled="False"/>
+                            <Button x:Name="SelectAllModsButton" Content="{DynamicResource EM8}" ToolTip="{DynamicResource EM8Hint}"
+                                    Click="SelectAllMods_Click" Padding="10,7" Margin="0,0,0,6" IsEnabled="False"/>
+                        </WrapPanel>
 
                         <ListBox x:Name="ModsList"
                                  Background="{DynamicResource PanelBg}"
@@ -569,14 +582,14 @@
                                                     Orientation="Horizontal"
                                                     VerticalAlignment="Center">
                                             <Button Content="{DynamicResource SE11}" IsEnabled="{Binding HasAudio}" Tag="{Binding FolderName}" Padding="10,6" Margin="0,0,6,0" Click="ListenMod_Click"/>
-                                            <Button Content="{DynamicResource EM1}" Tag="{Binding FolderName}" Padding="12,6" Margin="0,0,8,0" Click="EditMod_Click"/>
-                                            <Button Content="{DynamicResource T030}"
+                                            <Button Content="{DynamicResource EM1}" Visibility="{DynamicResource DeveloperVisibility}" IsEnabled="{DynamicResource GameCreationAvailable}" Tag="{Binding FolderName}" Padding="12,6" Margin="0,0,8,0" Click="EditMod_Click"/>
+                                            <Button Content="{DynamicResource T030}" Visibility="{DynamicResource DeveloperVisibility}"
                                                     Tag="{Binding FolderName}"
                                                     Padding="12,6"
                                                     Margin="0,0,8,0"
                                                     Click="SetModImage_Click"/>
 
-                                            <Button Content="{DynamicResource T031}"
+                                            <Button Content="{DynamicResource T031}" Visibility="{DynamicResource DeveloperVisibility}"
                                                     Tag="{Binding FolderName}"
                                                     Padding="12,6"
                                                     Margin="0,0,8,0"
@@ -642,21 +655,33 @@
             <!-- CREATE MODS -->
             <Grid x:Name="CreatePage"
                   Visibility="Collapsed">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ScrollViewer IsEnabled="{DynamicResource GameCreationAvailable}" VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="35">
-                        <TextBlock Text="{DynamicResource T036}"
+                        <TextBlock x:Name="CreatePageTitle" Text="{DynamicResource T036}"
                                    FontSize="28"
                                    FontWeight="Bold"/>
-                        <TextBlock Text="{DynamicResource T037}"
+                        <TextBlock x:Name="CreatePageDescription" Text="{DynamicResource T037}"
                                    Foreground="{DynamicResource TextMuted}"
                                    Margin="0,6,0,20"
                                    TextWrapping="Wrap"/>
 
                         <!-- MENU DE CRIAÇÃO -->
                         <StackPanel x:Name="CreateMenuPanel">
-                            <Border Background="{DynamicResource PanelBg}" CornerRadius="10" Padding="20" Margin="0,0,0,16" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1">
+                            <Border x:Name="CombinedEntry" Background="{DynamicResource PanelBg}" CornerRadius="10" Padding="25" Margin="0,0,0,16" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" x:Name="OpenCombinedButton" Content="{DynamicResource MXOpen}" Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}" VerticalAlignment="Center" Click="OpenCombined_Click"/>
+                                    <StackPanel Margin="0,0,20,0">
+                                        <TextBlock Text="{DynamicResource MX1}" FontSize="18" FontWeight="Bold"/>
+                                        <TextBlock Text="{DynamicResource MXEntryDescription}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border x:Name="CombinedForm" Visibility="Collapsed" Background="{DynamicResource PanelBg}" CornerRadius="10" Padding="20" Margin="0,0,0,16" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1">
                                 <StackPanel>
-                                    <TextBlock x:Name="CombinedTitle" Text="{DynamicResource MX1}" FontSize="18" FontWeight="Bold"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="{DynamicResource T040}" Click="HideCombined_Click" Margin="10,0,0,0"/>
+                                        <TextBlock x:Name="CombinedTitle" Text="{DynamicResource MX1}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    </DockPanel>
                                     <TextBlock Text="{DynamicResource MX2}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,6,0,12"/>
                                     <TextBlock Text="{DynamicResource T041}" FontWeight="Bold"/>
                                     <TextBox x:Name="CombinedName" MaxLength="60" Padding="8" Margin="0,5,0,0"/>
@@ -673,9 +698,9 @@
                                     <Button x:Name="CombinedCreateButton" IsEnabled="False" Content="{DynamicResource MX3}" Click="CreateCombined_Click"
                                             Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}" HorizontalAlignment="Left"/>
                                     <ProgressBar x:Name="CombinedProgress" Visibility="Collapsed" Height="7" Margin="0,10,0,0" Maximum="100"/>
-                                    <TextBlock x:Name="CombinedStatus" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                                </StackPanel>
+                                                                    </StackPanel>
                             </Border>
+                            <TextBlock x:Name="CombinedStatus" TextWrapping="Wrap" Margin="0,0,0,12"/>
                             <Border Background="{DynamicResource PanelBg}"
                                     CornerRadius="10"
                                     Padding="25" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1">
@@ -715,6 +740,7 @@
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
+
                             <Border Background="{DynamicResource PanelBg}" Margin="0,16,0,0" CornerRadius="10" Padding="25" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1">
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="{DynamicResource GT1}" Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}" Click="OpenTextEditor_Click"/>
@@ -733,10 +759,139 @@
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
+                            <Border x:Name="AttackEditorEntry" Background="{DynamicResource PanelBg}" Margin="0,16,0,0" CornerRadius="10" Padding="25" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="{DynamicResource AT1}" Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}" Click="OpenAttacks_Click"/>
+                                    <StackPanel Margin="0,0,20,0">
+                                        <TextBlock Text="{DynamicResource AT1}" FontSize="18" FontWeight="Bold"/>
+                                        <TextBlock Text="{DynamicResource AT2}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                         </StackPanel>
 
+                        <ContentControl x:Name="AttackEditorHost" Visibility="Collapsed"/>
+
+                        <StackPanel x:Name="AudioEditorPanel" Visibility="Collapsed">
+                            <DockPanel Margin="0,0,0,14">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                                    <Button Content="{DynamicResource AE1}" Click="CancelAudioEditor_Click" Margin="0,0,8,0"/>
+                                    <Button x:Name="AudioEditorApplyButton" Content="{DynamicResource AE12}" Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}" Click="ApplyAudioEditor_Click" Margin="0"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource AE2}" FontSize="24" FontWeight="Bold"/>
+                                    <TextBlock x:Name="AudioEditorFile" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock x:Name="AudioEditorStatus" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <ProgressBar x:Name="AudioEditorProgress" Height="7" Maximum="100" Visibility="Collapsed"/>
+                            <StackPanel x:Name="AudioEditorControls" Visibility="Collapsed">
+                                <Border Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="10" Padding="16">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <TextBlock x:Name="AudioEditorTime" DockPanel.Dock="Right" FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{DynamicResource AE3}" FontWeight="SemiBold"/>
+                                        </DockPanel>
+                                        <local:AudioWaveformView x:Name="AudioWaveform" Height="240" ClipToBounds="True"/>
+                                        <Grid Margin="0,10,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Zoom" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                            <Slider x:Name="AudioZoomSlider" Grid.Column="1" Minimum="0" Maximum="12" Value="0" TickFrequency="1" ValueChanged="AudioViewportChanged" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="AudioZoomLabel" Grid.Column="2" Margin="8,0" VerticalAlignment="Center" Text="1×"/>
+                                        </Grid>
+                                        <Slider x:Name="AudioPanSlider" Minimum="0" Maximum="1" Value="0" ValueChanged="AudioViewportChanged" Margin="0,4,0,0"/>
+                                        <Grid Margin="0,8,0,0">
+    <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
+    <TextBlock Text="{DynamicResource AE20}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+    <Slider x:Name="AudioGainSlider" Grid.Column="1" Minimum="0" Maximum="200" Value="100" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="AudioGainChanged" VerticalAlignment="Center"/>
+    <TextBlock x:Name="AudioGainLabel" Grid.Column="2" Text="100%" Margin="10,0,0,0" VerticalAlignment="Center"/>
+</Grid>
+<WrapPanel x:Name="AudioBeatControls" Margin="0,8,0,0">
+    <TextBlock Text="BPM" VerticalAlignment="Center" Margin="0,0,6,0"/>
+    <TextBox x:Name="AudioBpmBox" Width="65" Padding="5" LostFocus="AudioBeatChanged" Margin="0,0,12,0"/>
+    <TextBlock Text="{DynamicResource AE21}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+    <TextBox x:Name="AudioBeatOffsetBox" Width="75" Padding="5" LostFocus="AudioBeatChanged" Margin="0,0,8,0"/>
+    <Button Content="{DynamicResource AE22}" Click="AudioBeatCursor_Click" Margin="0,0,8,0"/>
+    <CheckBox x:Name="AudioSnapCheck" Foreground="{DynamicResource TextPrimary}" Content="{DynamicResource AE23}" Click="AudioBeatChanged" VerticalAlignment="Center" Margin="0,0,8,0"/>
+    <Button Content="{DynamicResource AE24}" Click="AudioAlignLoop_Click" Margin="0,0,8,0"/>
+</WrapPanel>
+<CheckBox x:Name="AudioFollowCheck" Content="{DynamicResource AE15}" Foreground="{DynamicResource TextMuted}" Margin="0,4,0,0"/>
+                                        <TextBlock x:Name="AudioEditorHint" Text="{DynamicResource AE4}" Foreground="{DynamicResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <WrapPanel Margin="0,10,0,0">
+                                    <Button Content="{DynamicResource AE9}" Click="PlayEditorSelection_Click" Margin="0,0,8,6"/>
+                                    <Button Content="{DynamicResource AE16}" Click="PauseEditor_Click" Margin="0,0,8,6"/>
+                                    <Button x:Name="AudioRapidFireButton" Content="{DynamicResource AE19}" Click="PlayRapidFire_Click" Visibility="Collapsed" Margin="0,0,8,6"/>
+                                    <Button x:Name="AudioPreviewLoopButton" Content="{DynamicResource AE10}" Click="PlayEditorLoop_Click" Margin="0,0,8,6"/>
+                                    <Button Content="{DynamicResource SE5}" Click="StopEditorAudio_Click" Margin="0,0,8,6"/>
+                                    <Button Content="{DynamicResource AE17}" Click="GoTrimStart_Click" Margin="0,0,8,6"/>
+                                    <Button x:Name="AudioGoLoopButton" Content="{DynamicResource AE18}" Click="GoLoopStart_Click" Margin="0,0,8,6"/>
+                                    <Button Content="{DynamicResource AE11}" Click="ResetAudioEditor_Click" Margin="0,0,8,6"/>
+
+                                </WrapPanel>
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="AudioTrimControls" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="8" Padding="14">
+                                        <StackPanel>
+                                            <TextBlock Text="{DynamicResource AE5}" Foreground="{DynamicResource StatusOk}" FontWeight="Bold" Margin="0,0,0,10"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{DynamicResource AE6}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                                                    <TextBox x:Name="AudioTrimStartBox" Padding="8" Margin="0,4,0,0" LostFocus="AudioEditorFieldsChanged"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="{DynamicResource AE7}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                                                    <TextBox x:Name="AudioTrimEndBox" Padding="8" Margin="0,4,0,0" LostFocus="AudioEditorFieldsChanged"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border x:Name="AudioLoopControls" Grid.Column="2" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="8" Padding="14">
+                                        <StackPanel>
+                                            <CheckBox x:Name="AudioEditorLoopCheck" Content="{DynamicResource AE8}" Foreground="{DynamicResource AccentText}" FontWeight="Bold" Click="AudioEditorLoopChanged" Margin="0,0,0,10"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{DynamicResource AE6}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                                                    <TextBox x:Name="AudioLoopStartBox" Padding="8" Margin="0,4,0,0" LostFocus="AudioEditorFieldsChanged"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="{DynamicResource AE7}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                                                    <TextBox x:Name="AudioLoopEndBox" Padding="8" Margin="0,4,0,0" LostFocus="AudioEditorFieldsChanged"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                                <TextBlock x:Name="AudioSelectionDuration" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,10,0,10"/>
+
+                            </StackPanel>
+                        </StackPanel>
                         <StackPanel x:Name="EffectsPanel" Visibility="Collapsed">
                             <Button Content="{DynamicResource T040}" HorizontalAlignment="Left" Click="BackToCreateMenu_Click"/>
+                            <StackPanel Visibility="{DynamicResource StandaloneModVisibility}">
                             <TextBlock Text="{DynamicResource T041}" FontWeight="Bold" Margin="0,18,0,6"/>
                             <TextBox x:Name="EffectsName" MaxLength="60" Padding="8"/>
                             <TextBlock Text="{DynamicResource T043}" Foreground="{DynamicResource TextMuted}" Margin="0,12,0,6"/>
@@ -745,6 +900,7 @@
                                 <Button DockPanel.Dock="Right" Content="{DynamicResource T044}" Click="BrowseEffectIcon_Click"/>
                                 <TextBox x:Name="EffectsIcon" IsReadOnly="True" Padding="8"/>
                             </DockPanel>
+                            </StackPanel>
                             <TextBlock Text="{DynamicResource SE3}" FontWeight="Bold" Margin="0,18,0,6"/>
                             <ListBox x:Name="EffectsList" ItemContainerStyle="{StaticResource AudioListItemStyle}" Height="220" DisplayMemberPath="Label" Background="{DynamicResource ControlBg}" Foreground="{DynamicResource TextPrimary}"/>
                             <WrapPanel Margin="0,8,0,0">
@@ -752,6 +908,7 @@
                                 <Button Content="{DynamicResource SE5}" Click="StopAudio_Click" Margin="0,0,8,6"/>
                                 <Button Content="{DynamicResource SE6}" Click="ExportEffect_Click" Margin="0,0,8,6"/>
                                 <Button Content="{DynamicResource SE7}" Click="AddEffect_Click" Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}" Margin="0,0,8,6"/>
+                                <Button Content="{DynamicResource AE13}" Click="AddEditedEffect_Click" Margin="0,0,8,6"/>
                             </WrapPanel>
                             <TextBlock x:Name="EffectsAudioStatus" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                             <TextBlock Text="{DynamicResource SE8}" FontWeight="Bold" Margin="0,14,0,6"/>
@@ -768,6 +925,7 @@
                         </StackPanel>
                         <StackPanel x:Name="TextEditorPanel" Visibility="Collapsed">
                             <Button Content="{DynamicResource T040}" HorizontalAlignment="Left" Click="BackToCreateMenu_Click"/>
+                            <StackPanel Visibility="{DynamicResource StandaloneModVisibility}">
                             <TextBlock Text="{DynamicResource T041}" FontWeight="Bold" Margin="0,18,0,6"/>
                             <TextBox x:Name="TextModName" Padding="8" MaxLength="60"/>
                             <TextBlock Text="{DynamicResource T043}" Margin="0,12,0,6" Foreground="{DynamicResource TextMuted}"/>
@@ -776,14 +934,72 @@
                                 <Button DockPanel.Dock="Right" Content="{DynamicResource T044}" Click="BrowseTextIcon_Click"/>
                                 <TextBox x:Name="TextModIcon" IsReadOnly="True" Padding="8"/>
                             </DockPanel>
+                            </StackPanel>
                             <TextBlock Text="{DynamicResource GT3}" Margin="0,18,0,6" FontWeight="Bold"/>
                             <ComboBox x:Name="TextLanguageBox" SelectionChanged="FilterGameTextLanguage"/>
-                            <TextBlock Text="{DynamicResource GT10}" Margin="0,12,0,6" FontWeight="Bold"/>
-                            <ComboBox x:Name="GameTextCategoryBox" SelectionChanged="FilterGameTextCategory"/>
+                            <WrapPanel Margin="0,12,0,6">
+                                <Button x:Name="DialogueToggleButton" Content="{DynamicResource DL1}" Click="ToggleDialogueEditor_Click" Margin="0,0,8,0"/>
+                            </WrapPanel>
+                            <StackPanel x:Name="BasicTextCategoryPanel">
+                                <TextBlock Text="{DynamicResource GT10}" Margin="0,0,0,6" FontWeight="Bold"/>
+                                <ComboBox x:Name="GameTextCategoryBox" SelectionChanged="FilterGameTextCategory"/>
+                            </StackPanel>
+                            <Border x:Name="DialogueControls" Visibility="Collapsed" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="8" Padding="12">
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <TextBlock Text="{DynamicResource DL2}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <ComboBox x:Name="DialogueStageBox" Width="145" SelectionChanged="DialogueFilterChanged" Margin="0,0,12,0"/>
+                                        <TextBlock Text="{DynamicResource DL3}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <ComboBox x:Name="DialogueRouteBox" Width="120" SelectionChanged="DialogueFilterChanged"/>
+                                        <CheckBox x:Name="DialogueChangedOnly" Content="{DynamicResource DL26}" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" Margin="12,0,12,0" Click="DialogueChangedFilter_Click"/>
+                                        <Button Content="{DynamicResource DP1}" Click="OpenDialoguePreview_Click" Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}" Margin="0,0,8,0"/>
+                                    </WrapPanel>
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="205"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <Border Background="{DynamicResource ControlBg}" CornerRadius="6" Padding="5" Height="205">
+                                                <Image x:Name="DialoguePortrait" Stretch="Uniform"/>
+                                            </Border>
+                                            <CheckBox x:Name="DialogueFullPortraitCheck" Content="{DynamicResource DL12}"
+                                                      Foreground="{DynamicResource TextMuted}" Margin="3,7,0,0"
+                                                      Checked="DialoguePortraitZoomChanged" Unchecked="DialoguePortraitZoomChanged"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                                            <TextBlock x:Name="DialogueSpeakerLabel" FontSize="17" FontWeight="Bold"/>
+                                            <TextBlock x:Name="DialogueExpressionLabel" Foreground="{DynamicResource TextMuted}" Margin="0,5,0,8"/>
+                                            <Border Background="{DynamicResource ControlBg}" Padding="8" CornerRadius="5" Margin="0,0,0,8">
+                                                <TextBlock x:Name="DialogueLinePreview" TextWrapping="Wrap" MinHeight="30" MaxHeight="100"/>
+                                            </Border>
+                                            <TextBlock Text="{DynamicResource DL4}" FontWeight="SemiBold"/>
+                                            <Grid Margin="0,5,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="150"/>
+                                                </Grid.ColumnDefinitions>
+                                                <ComboBox x:Name="DialoguePortraitBox" DisplayMemberPath="Name" SelectionChanged="DialoguePortraitChanged"/>
+                                                <TextBlock Grid.Column="1" Text="{DynamicResource DL11}" Margin="12,0,7,0" VerticalAlignment="Center"/>
+                                                <ComboBox x:Name="DialogueCropBox" Grid.Column="2" SelectionChanged="DialogueCropChanged"/>
+                                            </Grid>
+                                            <WrapPanel>
+                                                <Button x:Name="DialogueExportButton" Content="{DynamicResource DL5}" Click="ExportDialoguePortrait_Click" IsEnabled="False" Margin="0,0,8,6"/>
+                                                <Button x:Name="DialogueImportButton" Content="{DynamicResource DL6}" Click="ImportDialoguePortrait_Click" IsEnabled="False" Margin="0,0,8,6"/>
+                                                <Button x:Name="DialogueSavePortraitButton" Content="{DynamicResource DL28}" Click="SaveDialoguePortrait_Click" IsEnabled="False" Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}" Margin="0,0,8,6"/>
+                                                <Button x:Name="DialogueRestorePortraitButton" Content="{DynamicResource DL29}" Click="RestoreDialoguePortrait_Click" IsEnabled="False" Margin="0,0,8,6"/>
+                                            </WrapPanel>
+                                            <TextBlock Text="{DynamicResource DL7}" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"/>
+                                            <TextBlock x:Name="DialogueStatus" TextWrapping="Wrap" Foreground="{DynamicResource StatusOk}" Margin="0,5,0,0"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
                             <TextBlock Text="{DynamicResource GT4}" Margin="0,12,0,6" FontWeight="Bold"/>
                             <TextBox x:Name="GameTextFilter" TextChanged="FilterGameText" Padding="8"/>
                             <TextBlock Text="{DynamicResource GT5}" TextWrapping="Wrap" Margin="0,8" Foreground="{DynamicResource TextMuted}"/>
-                            <DataGrid x:Name="GameTextGrid" Height="380" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                            <DataGrid x:Name="GameTextGrid" Height="380" SelectionChanged="DialogueLineChanged" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                                       Background="{DynamicResource ControlBg}" Foreground="{DynamicResource TextPrimary}" RowBackground="{DynamicResource PanelBg}"
                                       HeadersVisibility="Column" EnableRowVirtualization="True" GridLinesVisibility="Horizontal"
                                       HorizontalGridLinesBrush="{DynamicResource Divider}" SelectionMode="Single" SelectionUnit="FullRow">
@@ -811,6 +1027,10 @@
                                         <Setter Property="TextWrapping" Value="Wrap"/>
                                         <Setter Property="Margin" Value="5,3"/>
                                     </Style>
+                                    <Style x:Key="DialogueChangeDisplay" TargetType="TextBlock" BasedOn="{StaticResource GameTextDisplay}">
+                                        <Setter Property="Foreground" Value="{DynamicResource StatusOk}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </Style>
                                     <Style x:Key="GameTextEdit" TargetType="TextBox">
                                         <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
                                         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
@@ -821,15 +1041,120 @@
                                     </Style>
                                 </DataGrid.Resources>
                                 <DataGrid.Columns>
+                                    <DataGridTextColumn x:Name="DialogueOrderColumn" Header="{DynamicResource DL8}" Binding="{Binding DialogueOrder}" IsReadOnly="True" Width="70" Visibility="Collapsed"/>
+                                    <DataGridTextColumn x:Name="DialogueSpeakerColumn" Header="{DynamicResource DL9}" Binding="{Binding Speaker}" IsReadOnly="True" Width="125" Visibility="Collapsed" ElementStyle="{StaticResource GameTextDisplay}"/>
+                                    <DataGridTextColumn x:Name="DialogueExpressionColumn" Header="{DynamicResource DL10}" Binding="{Binding Expression}" IsReadOnly="True" Width="85" Visibility="Collapsed"/>
+                                    <DataGridTextColumn x:Name="DialogueChangeColumn" Header="{DynamicResource DL27}" Binding="{Binding DialogueChangeLabel}" IsReadOnly="True" Width="135" Visibility="Collapsed" ElementStyle="{StaticResource DialogueChangeDisplay}"/>
+                                    
+                                    <DataGridTextColumn x:Name="DialogueMusicColumn" Header="{DynamicResource DL13}" Binding="{Binding DialogueMusic}" IsReadOnly="True" Width="150" Visibility="Collapsed" ElementStyle="{StaticResource GameTextDisplay}"/>
                                     <DataGridTextColumn Header="ID" Binding="{Binding Key}" IsReadOnly="True" Width="*" ElementStyle="{StaticResource GameTextDisplay}"/>
-                                    <DataGridTextColumn Header="{DynamicResource GT6}" Binding="{Binding Original}" IsReadOnly="True" Width="2*" ElementStyle="{StaticResource GameTextDisplay}"/>
-                                    <DataGridTextColumn Header="{DynamicResource GT7}" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="2*" ElementStyle="{StaticResource GameTextDisplay}" EditingElementStyle="{StaticResource GameTextEdit}"/>
+                                    <DataGridTextColumn x:Name="GameTextOriginalColumn" Header="{DynamicResource GT6}" Binding="{Binding Original}" IsReadOnly="True" Width="2*" ElementStyle="{StaticResource GameTextDisplay}"/>
+                                    <DataGridTextColumn x:Name="GameTextValueColumn" Header="{DynamicResource GT7}" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="2*" ElementStyle="{StaticResource GameTextDisplay}" EditingElementStyle="{StaticResource GameTextEdit}"/>
+                                    <DataGridTemplateColumn x:Name="DialogueSavedPortraitColumn" Width="90" IsReadOnly="True" Visibility="Collapsed">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource ControlBg}" CornerRadius="4" Margin="3">
+                                                    <Image Source="{Binding SavedPortraitImage}" Height="48" Width="65" Stretch="Uniform"/>
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding PortraitSaved}" Value="False">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
+                            <Border x:Name="DialogueEventPanel" Visibility="Collapsed" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,12,0,0">
+                                <Expander x:Name="DialogueEventsExpander" Header="{DynamicResource DL14}" Foreground="{DynamicResource TextPrimary}" IsExpanded="False" FontWeight="SemiBold">
+                                <StackPanel Margin="0,10,0,0" TextElement.FontWeight="Normal">
+                                    <TextBlock Text="{DynamicResource DL15}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,5,0,10"/>
+                                    <TextBlock Text="{DynamicResource DL16}" FontWeight="SemiBold"/>
+                                    <ListBox x:Name="OriginalDialogueMusicList" Height="95" Background="{DynamicResource ControlBg}" Foreground="{DynamicResource TextPrimary}" ItemContainerStyle="{StaticResource AudioListItemStyle}" Margin="0,5,0,10"/>
+                                    <TextBlock Text="{DynamicResource DL17}" FontWeight="SemiBold"/>
+                                    <TextBox x:Name="NewDialogueFirstBox" MaxLength="1000" Padding="7" Margin="0,5,0,5"/>
+                                    <TextBox x:Name="NewDialogueSecondBox" MaxLength="1000" Padding="7" Margin="0,0,0,7"/>
+                                    <Button Content="{DynamicResource DL18}" Click="AddDialogueBox_Click" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                                    <TextBlock Text="{DynamicResource DL19}" FontWeight="SemiBold"/>
+                                    <DockPanel Margin="0,5,0,8">
+                                        <Button DockPanel.Dock="Right" Content="{DynamicResource DL20}" Click="AddDialogueMusic_Click" Margin="8,0,0,0"/>
+                                        <ComboBox x:Name="DialogueMusicChoice"/>
+                                    </DockPanel>
+                                    <Button Content="{DynamicResource DL21}" Click="OpenDialogueMusicTrack_Click" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                                    <TextBlock Text="{DynamicResource DL22}" FontWeight="SemiBold"/>
+                                    <ListBox x:Name="PendingDialogueList" DisplayMemberPath="Label" Height="135" Background="{DynamicResource ControlBg}" Foreground="{DynamicResource TextPrimary}" ItemContainerStyle="{StaticResource AudioListItemStyle}" Margin="0,5,0,8" SelectionChanged="PendingDialogueChanged"/>
+                                    <WrapPanel>
+                                        <Button Content="{DynamicResource DL23}" Click="UpdateDialogueEdit_Click" Margin="0,0,8,0"/>
+                                        <Button Content="{DynamicResource DL24}" Click="RemoveDialogueEdit_Click" Margin="0,0,8,0"/>
+                                        <Button Content="{DynamicResource DL25}" Click="AddMusicAfterNewDialogue_Click" Margin="0,0,8,0"/>
+                                    </WrapPanel>
+                                    <TextBlock x:Name="DialogueEventStatus" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0"/>
+                                </StackPanel>
+                                </Expander>
+                            </Border>
                             <Button Content="{DynamicResource GT9}" Click="RestoreGameText_Click" HorizontalAlignment="Left" Margin="0,10,0,0"/>
                             <Button Content="{DynamicResource MX4}" Click="BackToCombinedDraft_Click" HorizontalAlignment="Left" Margin="0,8,0,0"/>
                             <Button x:Name="CreateTextModButton" Content="{DynamicResource GT8}" Click="CreateTextMod_Click" Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}" Margin="0,12,0,0"/>
                             <TextBlock x:Name="GameTextStatus" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        </StackPanel>
+                        <StackPanel x:Name="DialoguePlaybackPanel" Visibility="Collapsed">
+                            <DockPanel Margin="0,0,0,12">
+                                <Button DockPanel.Dock="Right" Content="{DynamicResource T040}" Click="CloseDialoguePreview_Click" Margin="10,0,0,0"/>
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource DP1}" FontSize="24" FontWeight="Bold"/>
+                                    <TextBlock x:Name="DialoguePlaybackTitle" Foreground="{DynamicResource TextMuted}" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <WrapPanel Margin="0,0,0,12">
+                                <TextBlock Text="{DynamicResource DP2}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="DialoguePlaybackSceneBox" Width="150" SelectionChanged="DialoguePreviewSceneChanged" Margin="0,0,14,0"/>
+                                <TextBlock Text="{DynamicResource T047}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="DialoguePlaybackVersionBox" Width="135" SelectionChanged="DialoguePreviewMusicChanged" Margin="0,0,14,0">
+                                    <ComboBoxItem Content="{DynamicResource T048}"/>
+                                    <ComboBoxItem Content="{DynamicResource T049}" IsSelected="True"/>
+                                </ComboBox>
+                                <CheckBox x:Name="DialoguePlaybackMusicCheck" Content="{DynamicResource DP3}" IsChecked="True" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" Click="DialoguePreviewMusicChanged"/>
+                            </WrapPanel>
+                            <Border Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="12" Padding="18">
+                                <StackPanel>
+                                    <Viewbox x:Name="DialoguePlaybackPortraitGrid" Height="390" Stretch="Uniform" HorizontalAlignment="Center">
+                                        <Canvas x:Name="DialogueGameCanvas" Width="384" Height="448" Background="{DynamicResource WindowBg}" ClipToBounds="True">
+                                            <Image x:Name="DialoguePlaybackLeft" Canvas.Left="-100" Canvas.Top="140" Stretch="Uniform" Opacity="0"/>
+                                            <Image x:Name="DialoguePlaybackRight" Canvas.Left="402" Canvas.Top="140" Stretch="Uniform" Opacity="0"/>
+                                            <Border x:Name="DialoguePlaybackIntroCard" Canvas.Left="102" Canvas.Top="320" Width="240"
+                                                    Background="Transparent" Padding="3" Visibility="Collapsed">
+                                                <TextBlock x:Name="DialoguePlaybackIntroText" TextWrapping="Wrap" FontSize="14" FontFamily="Segoe UI" FontWeight="SemiBold"
+                                                           Foreground="White" TextAlignment="Center">
+                                                    <TextBlock.Effect><DropShadowEffect Color="Black" BlurRadius="4" ShadowDepth="1"/></TextBlock.Effect>
+                                                </TextBlock>
+                                            </Border>
+                                            <Image x:Name="DialoguePlaybackFrameArt" Canvas.Left="6" Canvas.Top="354" Width="372" Height="75" Stretch="Uniform"/>
+                                            <TextBlock x:Name="DialoguePlaybackText" Canvas.Left="26" Canvas.Top="369" Width="332" Height="62"
+                                                       FontSize="15" FontFamily="Segoe UI" Foreground="White" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                    <TextBlock x:Name="DialoguePlaybackSpeaker" Foreground="{DynamicResource AccentText}" FontWeight="Bold" FontSize="15" Margin="0,10,0,0"/>
+                                    <DockPanel Margin="0,12,0,0">
+                                        <TextBlock x:Name="DialoguePlaybackProgress" DockPanel.Dock="Right" Margin="10,0,0,0" Foreground="{DynamicResource TextMuted}"/>
+                                        <Slider x:Name="DialoguePlaybackPosition" Minimum="0" Maximum="0" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="DialoguePreviewPositionChanged"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="DialoguePlaybackMusic" Foreground="{DynamicResource AccentText}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                    <TextBlock x:Name="DialoguePlaybackStatus" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button x:Name="DialoguePlaybackFirst" Content="{DynamicResource DP4}" Click="DialoguePreviewFirst_Click" Margin="0,0,8,0"/>
+                                <Button x:Name="DialoguePlaybackPrevious" Content="{DynamicResource DP5}" Click="DialoguePreviewPrevious_Click" Margin="0,0,8,0"/>
+                                <Button x:Name="DialoguePlaybackNext" Content="{DynamicResource DP6}" Click="DialoguePreviewNext_Click" Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}" Margin="0,0,8,0"/>
+                                <Button x:Name="DialoguePlaybackAuto" Content="{DynamicResource DP7}" Click="DialoguePreviewAuto_Click" Margin="0,0,8,0"/>
+                            </WrapPanel>
+                            <TextBlock Text="{DynamicResource DP8}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                         </StackPanel>
                         <StackPanel x:Name="TexturePanel" Visibility="Collapsed" IsVisibleChanged="TextureVisibilityChanged">
                             <StackPanel x:Name="TextureProgressPanel" Visibility="Collapsed" Margin="0,0,0,12">
@@ -837,6 +1162,7 @@
                                 <ProgressBar x:Name="TextureProgressBar" Height="7" IsIndeterminate="True" Maximum="100"/>
                             </StackPanel>
                             <Button Content="{DynamicResource T040}" HorizontalAlignment="Left" Click="BackToCreateMenu_Click"/>
+                            <StackPanel Visibility="{DynamicResource StandaloneModVisibility}">
                             <TextBlock Text="{DynamicResource T041}" FontWeight="Bold" Margin="0,18,0,6"/>
                             <TextBox x:Name="TextureName" Padding="8" MaxLength="60"/>
                             <TextBlock Text="{DynamicResource T043}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,14,0,0"/>
@@ -852,6 +1178,24 @@
                                 <Button Grid.Column="1" Content="{DynamicResource T044}" Margin="10,0,0,0" Click="BrowseTextureModImage_Click"/>
                                 <Button Grid.Column="2" Content="{DynamicResource T045}" Margin="8,0,0,0" Click="ClearTextureModImage_Click"/>
                             </Grid>
+                            </StackPanel>
+                            <WrapPanel Margin="0,18,0,8">
+                                <Button x:Name="OtherImagesButton" IsEnabled="False" Content="{DynamicResource IM1}" Click="OpenOtherImages_Click" Margin="0,0,8,6"/>
+                                <Button x:Name="ProjectileEditorButton" Content="{DynamicResource PJ1}" Click="OpenProjectilePicker_Click" Margin="0,0,8,6"/>
+                                <Button x:Name="CharacterEditorButton" Content="{DynamicResource IM2}" Click="OpenCharacterPicker_Click" Margin="0,0,8,6"/>
+                                <Button x:Name="InterfaceEditorButton" Content="{DynamicResource IF1}" Click="OpenInterfacePicker_Click" Margin="0,0,8,6"/>
+                            </WrapPanel>
+                            <ContentControl x:Name="SpriteEditorHost" Height="600" Visibility="Collapsed"/>
+                            <StackPanel x:Name="TextureBrowserPanel">
+                            <WrapPanel x:Name="InterfaceLanguagePanel" Visibility="Collapsed" Margin="0,0,0,5">
+                                <TextBlock Text="{DynamicResource IF2}" Margin="0,0,12,6" VerticalAlignment="Center"/>
+                                <ComboBox x:Name="InterfaceLanguageBox" DisplayMemberPath="Label" SelectionChanged="InterfaceLanguageChanged" MinWidth="140" Margin="0,0,14,6"/>
+                                <TextBlock Text="{DynamicResource IF4}" Margin="0,0,8,6" VerticalAlignment="Center"/>
+                                <ComboBox x:Name="InterfaceResolutionBox" SelectionChanged="InterfaceLanguageChanged" MinWidth="90" Margin="0,0,0,6"/>
+                            </WrapPanel>
+                            <Button x:Name="EditInterfaceElementsButton" Content="{DynamicResource IF3}" Click="EditInterfaceElements_Click"
+                                    Visibility="Collapsed" HorizontalAlignment="Left"
+                                    Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}" Margin="0,0,0,4"/>
                             <TextBlock Text="{DynamicResource TX3}" FontWeight="Bold" Margin="0,18,0,6"/>
                             <TextBox x:Name="TextureFilter" Padding="8" TextChanged="FilterTextures"/>
                             <ComboBox x:Name="TextureCategory" SelectionChanged="CategoryTextures" Margin="0,6,0,0"/>
@@ -882,7 +1226,9 @@
                                 <Button Content="{DynamicResource TX5}" Click="ExportTexture_Click" Margin="0,0,10,8"/>
                                 <Button Content="{DynamicResource TX6}" Click="AddTexture_Click" Margin="0,0,0,8"
                                         Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}"/>
+                                <Button x:Name="RestoreImageButton" Content="{DynamicResource IM3}" Click="RestoreImage_Click" IsEnabled="False" Margin="8,0,0,8"/>
                             </WrapPanel>
+                            </StackPanel>
                             <TextBlock x:Name="TextureStatus" TextWrapping="Wrap"/>
                             <TextBlock Text="{DynamicResource TX7}" FontWeight="Bold" Margin="0,18,0,6"/>
                             <ListBox x:Name="PendingTextureList" Height="140" DisplayMemberPath="Label" Background="{DynamicResource ControlBg}" Foreground="{DynamicResource TextPrimary}"/>
@@ -903,7 +1249,7 @@
                                     Click="BackToCreateMenu_Click"/>
 
                             <!-- 1. Nome do mod -->
-                            <Border Background="{DynamicResource PanelBg}"
+                            <Border Visibility="{DynamicResource MusicStandaloneVisibility}" Background="{DynamicResource PanelBg}"
                                     BorderBrush="{DynamicResource PanelBorder}"
                                     BorderThickness="1"
                                     CornerRadius="10"
@@ -995,9 +1341,10 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
 
-                                        <TextBox x:Name="CreateAudioBox"
+                                        <TextBox x:Name="CreateAudioBox" TextChanged="CreateAudioBox_TextChanged"
                                                  Grid.Column="0"
                                                  IsReadOnly="True"
                                                  Background="{DynamicResource ControlBg}"
@@ -1010,6 +1357,10 @@
                                                 Content="{DynamicResource T044}"
                                                 Margin="10,0,0,0"
                                                 Click="BrowseAudio_Click"/>
+                                        <Button x:Name="ClearAudioButton" Grid.Column="2"
+                                                Content="{DynamicResource T045}"
+                                                Margin="8,0,0,0" IsEnabled="False"
+                                                Click="ClearAudio_Click"/>
                                     </Grid>
 
                                     <WrapPanel Margin="0,4,0,12">
@@ -1018,6 +1369,8 @@
                                         <Button Content="{DynamicResource SE9}" Click="PreviewSelectedAudio_Click" Margin="0,0,8,6"/>
                                         <Button Content="{DynamicResource SE5}" Click="StopAudio_Click" Margin="0,0,8,6"/>
                                     </WrapPanel>
+                                    <Button Content="{DynamicResource AE14}" Click="OpenMusicAudioEditor_Click" HorizontalAlignment="Left" Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}" Margin="0,0,0,8"/>
+                                    <TextBlock x:Name="MusicTrimStatus" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,8" TextWrapping="Wrap"/>
                                     <TextBlock x:Name="MusicAudioStatus" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                     <CheckBox x:Name="CreateLoopCheck"
                                               Content="{DynamicResource T053}"
@@ -1125,6 +1478,7 @@
                                                                Margin="4,0,12,0"/>
 
                                                     <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                        <Button Content="{DynamicResource EM1}" Tag="{Binding}" Click="EditPendingTrack_Click" Margin="0,0,6,0" Padding="10,6"/>
                                                         <Button Content="{DynamicResource SE11}" Tag="{Binding}" Click="PreviewPendingTrack_Click" Margin="0,0,6,0" Padding="10,6"/>
                                                         <Button Content="{DynamicResource T045}" Tag="{Binding}" Padding="12,6" Click="RemovePendingTrack_Click"/>
                                                     </StackPanel>
@@ -1134,6 +1488,8 @@
                                     </ListBox>
 
                                     <Button Content="{DynamicResource MX4}" Click="BackToCombinedDraft_Click" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+                                    <Button x:Name="DialogueMusicReturnButton" Content="{DynamicResource DL30}" Click="BackToCreateMenu_Click" Visibility="Collapsed"
+                                            Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentFg}" HorizontalAlignment="Left" Margin="0,0,0,8"/>
                                     <Button x:Name="CreateModButton"
                                             Content="{DynamicResource T060}"
                                             Foreground="{DynamicResource AccentFg}"
@@ -1159,11 +1515,22 @@
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
+                <Border Visibility="{DynamicResource GameCreationBlocked}" Background="{DynamicResource WindowBg}">
+                    <StackPanel MaxWidth="500" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="35">
+                        <TextBlock Text="{DynamicResource GameCreationTitle}" FontSize="25" FontWeight="Bold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource GameCreationMessage}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,12,0,18"/>
+                        <WrapPanel>
+                            <Button Content="{DynamicResource T014}" Click="SelectGameFolder_Click" Margin="0,0,8,8"/>
+                            <Button Content="{DynamicResource T015}" Click="RescanGame_Click" Margin="0,0,0,8"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
             </Grid>
 
             <!-- SETTINGS -->
             <Grid x:Name="SettingsPage"
                   Visibility="Collapsed">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="35">
                     <TextBlock Text="{DynamicResource T061}"
                                FontSize="28"
@@ -1200,6 +1567,18 @@
                                       Checked="ComicSans_Changed"
                                       Unchecked="ComicSans_Changed"/>
 
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource PanelBorder}"
+                            BorderThickness="1" CornerRadius="10" Padding="25" Margin="0,16,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource DevTitle}" FontSize="18" FontWeight="Bold"/>
+                            <TextBlock Text="{DynamicResource DevDescription}" Foreground="{DynamicResource TextMuted}"
+                                       TextWrapping="Wrap" Margin="0,6,0,14"/>
+                            <CheckBox x:Name="DeveloperModeCheck" Content="{DynamicResource DevEnable}"
+                                      Foreground="{DynamicResource TextPrimary}" FontSize="14"
+                                      Checked="DeveloperModeChanged" Unchecked="DeveloperModeChanged"/>
                         </StackPanel>
                     </Border>
 
@@ -1277,6 +1656,7 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+                </ScrollViewer>
             </Grid>
 
 
@@ -1377,7 +1757,7 @@
                                 <TextBlock Text="JonarasGames"
                                            Foreground="{DynamicResource TextMuted}"
                                            Margin="0,8,0,0"/>
-                                <Expander Header="MIT License" Foreground="{DynamicResource TextPrimary}" Margin="0,22,0,0">
+                                <Expander Header="{DynamicResource LicenseTitle}" Foreground="{DynamicResource TextPrimary}" Margin="0,22,0,0">
                                     <TextBox x:Name="ProjectLicenseText" IsReadOnly="True" TextWrapping="Wrap" FontSize="12" BorderThickness="0" Padding="8" Margin="0,8,0,0"/>
                                 </Expander>
                             </StackPanel>
@@ -1385,6 +1765,32 @@
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
+
+            <Border x:Name="HelpPanel" Panel.ZIndex="30" Visibility="Collapsed"
+                    HorizontalAlignment="Right" VerticalAlignment="Stretch" Width="440"
+                    Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource Divider}"
+                    BorderThickness="1,0,0,0" Padding="20">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="HelpSlideTransform" X="440"/>
+                </Border.RenderTransform>
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="×" Click="CloseHelp_Click"
+                                    ToolTip="{DynamicResource HP4}" AutomationProperties.Name="{DynamicResource HP4}"
+                                    Padding="12,5" FontSize="20" Margin="0"/>
+                            <TextBlock Text="{DynamicResource HP3}" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock Text="{DynamicResource HP5}" Foreground="{DynamicResource TextMuted}"
+                                   TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <ComboBox x:Name="HelpTopicBox" DisplayMemberPath="Title"
+                                  SelectionChanged="HelpTopicChanged" AutomationProperties.Name="{DynamicResource HP5}"/>
+                    </StackPanel>
+                    <ScrollViewer x:Name="HelpScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="HelpSectionsPanel" Margin="0,0,7,10"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
         </Grid>
 
         <!-- ESCOLHA DE IDIOMA (primeira vez) -->
@@ -1433,6 +1839,12 @@
         </Grid>
     </Grid>
 </Window>
+
+
+
+
+
+
 
 
 

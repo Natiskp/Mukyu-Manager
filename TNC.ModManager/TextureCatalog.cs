@@ -87,7 +87,7 @@ internal static class TextureCatalog
             throw new InvalidDataException(Loc.T("O DDS precisa manter as dimensões, o formato, os mipmaps e o tamanho do original.") + " " + replacement);
     }
 
-    internal static void Build(string source, string output, Dictionary<TextureEntry,string> changes, IReadOnlyCollection<TextChange>? textChanges = null)
+    internal static void Build(string source, string output, Dictionary<TextureEntry,string> changes, IReadOnlyCollection<TextChange>? textChanges = null, IReadOnlyCollection<DialogueEdit>? dialogueEdits = null, IReadOnlyCollection<AttackChange>? attackChanges = null)
     {
         var names = ListFiles(source);
         var dir = output + ".files";
@@ -101,8 +101,18 @@ internal static class TextureCatalog
             else Validate(target, file);
             File.Copy(file, target, true);
         }
-        if (textChanges is { Count: > 0 })
-            GameText.Patch(Path.Combine(dir, GameText.Entry.Name), textChanges);
+        string archiveName = Path.GetFileName(source);
+        if (archiveName == GameText.Entry.Archive && (textChanges is { Count: > 0 } || dialogueEdits?.Any(e => e.IsBox) == true))
+            GameText.Patch(Path.Combine(dir, GameText.Entry.Name), textChanges ?? [], dialogueEdits);
+        if (archiveName == "th06ST.dat" && dialogueEdits is { Count: > 0 })
+            foreach (int stage in dialogueEdits.Select(e => e.Stage).Distinct())
+                DialogueScript.Patch(Path.Combine(dir, $"msg{stage}.dat"), stage, dialogueEdits);
+        if (archiveName == "th06ST.dat" && attackChanges is { Count: > 0 })
+            foreach (var stage in attackChanges.GroupBy(change => change.Stage))
+            {
+                string path = Path.Combine(dir, AttackPatch.StageFile(stage.Key));
+                File.WriteAllBytes(path, AttackPatch.Apply(File.ReadAllBytes(path), stage.Key, stage.ToArray()));
+            }
         Run("-c", output, dir);
         var hashes = names.ToDictionary(n => n, n => FileUtil.HashFile(Path.Combine(dir, n)));
         Directory.Delete(dir, true);
@@ -115,6 +125,8 @@ internal static class TextureCatalog
         Directory.Delete(check, true);
     }
 }
+
+
 
 
 

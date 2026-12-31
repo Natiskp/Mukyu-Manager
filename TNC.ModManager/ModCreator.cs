@@ -19,7 +19,9 @@ namespace TNC.ModManager
         double LoopStartSeconds,
         double? LoopEndSeconds,
         bool AlreadyEncoded = false,
-        string? ExistingLoopPath = null);
+        string? ExistingLoopPath = null,
+        double TrimStartSeconds = 0,
+        double? TrimEndSeconds = null, double Gain = 1, double Bpm = 0, double BeatOffset = 0, bool SnapBeats = false);
 
     public sealed record ModTextureRequest(TextureEntry Entry, string SourcePath);
 
@@ -31,7 +33,8 @@ namespace TNC.ModManager
         IReadOnlyList<TextChange>? TextChanges = null,
         IReadOnlyList<LoopOverride>? ExtraLoops = null,
         string? EditFolder = null,
-        IReadOnlyList<ModSoundRequest>? Effects = null);
+        IReadOnlyList<ModSoundRequest>? Effects = null,
+        IReadOnlyList<DialogueEdit>? DialogueEdits = null, IReadOnlyList<AttackChange>? AttackChanges = null);
 
     public sealed record ModCreateResult(
         string FolderName,
@@ -58,12 +61,16 @@ namespace TNC.ModManager
 
             var textures = request.Textures ?? Array.Empty<ModTextureRequest>();
             var textChanges = request.TextChanges ?? Array.Empty<TextChange>();
+            var dialogues = request.DialogueEdits ?? Array.Empty<DialogueEdit>();
+            DialogueScript.Validate(dialogues);
+            var attacks = request.AttackChanges ?? Array.Empty<AttackChange>();
+            AttackPatch.Validate(attacks);
             var effects = request.Effects ?? Array.Empty<ModSoundRequest>();
             if (effects.Any(e => !SoundEffectCatalog.IsEffect(e.Entry) || !File.Exists(e.SourcePath)) ||
                 effects.Select(e => e.Entry).Distinct().Count() != effects.Count)
                 throw new InvalidDataException(Loc.T("Efeito sonoro inválido."));
             var extraLoops = request.ExtraLoops ?? Array.Empty<LoopOverride>();
-            if (request.Tracks.Count + textures.Count + textChanges.Count + extraLoops.Count + effects.Count == 0)
+            if (request.Tracks.Count + textures.Count + textChanges.Count + extraLoops.Count + effects.Count + dialogues.Count + attacks.Count == 0)
                 throw new InvalidOperationException(Loc.T("Adicione conteúdo ao mod."));
             var textureKeys = new HashSet<TextureEntry>();
             foreach (var texture in textures)
@@ -150,6 +157,10 @@ namespace TNC.ModManager
                 }
                 if (textChanges.Count > 0)
                     FileUtil.WriteJsonAtomic(Path.Combine(tempPath, GameText.PatchName), textChanges);
+                if (dialogues.Count > 0)
+                    FileUtil.WriteJsonAtomic(Path.Combine(tempPath, DialogueScript.PatchName), dialogues);
+                if (attacks.Count > 0)
+                    FileUtil.WriteJsonAtomic(Path.Combine(tempPath, AttackPatch.PatchName), attacks);
 
                 if (!string.IsNullOrWhiteSpace(request.IconPath))
                     ModIcon.SaveToMod(request.IconPath, tempPath);
@@ -196,7 +207,12 @@ namespace TNC.ModManager
                     var newDir = Directory.CreateDirectory(Path.Combine(tempPath, "bgm"));
                     File.Copy(firstFile, Path.Combine(newDir.FullName, trackName + ".opus"));
                 }
-                if (track.ExistingLoopPath != null)
+                if (track.SetLoop)
+                {
+                    using var opus = new GameOpusPreview(track.AudioPath);
+                    WriteLoopFiles(track, tempPath, trackName, writeOld, writeNew, opus.DurationSeconds);
+                }
+                else if (track.ExistingLoopPath != null)
                 {
                     LoopPatcher.ReadLoopFile(track.ExistingLoopPath);
                     if (writeOld) File.Copy(track.ExistingLoopPath, Path.Combine(tempPath, trackName + "o.pos"));
@@ -207,7 +223,8 @@ namespace TNC.ModManager
             }
 
             ConversionResult conversion =
-                GameOpusConverter.ConvertFile(track.AudioPath, firstFile, progress);
+                GameOpusConverter.ConvertFile(track.AudioPath, firstFile, progress,
+                    track.TrimStartSeconds, track.TrimEndSeconds, track.Gain);
 
             if (writeOld && writeNew)
             {
@@ -217,39 +234,41 @@ namespace TNC.ModManager
             }
 
             if (track.SetLoop)
-            {
-                double seconds = conversion.Seconds;
-                double start = track.LoopStartSeconds;
-                double end = track.LoopEndSeconds ?? seconds;
-
-                if (end > seconds + 0.05)
-                    throw new InvalidOperationException(
-                        Loc.F("Faixa {0:00}: o fim do loop ({1:0.##} s) passa da ", track.TrackNumber, end) +
-                        Loc.F("duração da música ({0:0.##} s).", seconds));
-
-                if (end > seconds)
-                    end = seconds;
-
-                if (start >= end)
-                    throw new InvalidOperationException(
-                        Loc.F("Faixa {0:00}: o início do loop ({1:0.##} s) ", track.TrackNumber, start) +
-                        Loc.F("precisa ser antes do fim da música ({0:0.##} s).", end));
-
-                uint startUnits = (uint)Math.Round(start * LoopUnitsPerSecond);
-                uint endUnits = (uint)Math.Round(end * LoopUnitsPerSecond);
-
-                byte[] pos = new byte[8];
-                BitConverter.GetBytes(startUnits).CopyTo(pos, 0);
-                BitConverter.GetBytes(endUnits).CopyTo(pos, 4);
-
-                if (writeOld)
-                    File.WriteAllBytes(Path.Combine(tempPath, trackName + "o.pos"), pos);
-
-                if (writeNew)
-                    File.WriteAllBytes(Path.Combine(tempPath, trackName + ".pos"), pos);
-            }
-
+                WriteLoopFiles(track, tempPath, trackName, writeOld, writeNew, conversion.Seconds);
             return conversion.Seconds;
+        }
+
+        private static void WriteLoopFiles(ModTrackRequest track, string tempPath, string trackName,
+            bool writeOld, bool writeNew, double seconds)
+        {
+            double start = track.LoopStartSeconds;
+            double end = track.LoopEndSeconds ?? seconds;
+
+            if (end > seconds + 0.05)
+                throw new InvalidOperationException(
+                    Loc.F("Faixa {0:00}: o fim do loop ({1:0.##} s) passa da ", track.TrackNumber, end) +
+                    Loc.F("duração da música ({0:0.##} s).", seconds));
+
+            if (end > seconds)
+                end = seconds;
+
+            if (start >= end)
+                throw new InvalidOperationException(
+                    Loc.F("Faixa {0:00}: o início do loop ({1:0.##} s) ", track.TrackNumber, start) +
+                    Loc.F("precisa ser antes do fim da música ({0:0.##} s).", end));
+
+            uint startUnits = (uint)Math.Round(start * LoopUnitsPerSecond);
+            uint endUnits = (uint)Math.Round(end * LoopUnitsPerSecond);
+
+            byte[] pos = new byte[8];
+            BitConverter.GetBytes(startUnits).CopyTo(pos, 0);
+            BitConverter.GetBytes(endUnits).CopyTo(pos, 4);
+
+            if (writeOld)
+                File.WriteAllBytes(Path.Combine(tempPath, trackName + "o.pos"), pos);
+
+            if (writeNew)
+                File.WriteAllBytes(Path.Combine(tempPath, trackName + ".pos"), pos);
         }
 
         private static void ValidateTrack(ModTrackRequest track)
@@ -264,12 +283,12 @@ namespace TNC.ModManager
 
             if (track.SetLoop)
             {
-                if (track.LoopStartSeconds < 0)
+                if (!double.IsFinite(track.LoopStartSeconds) || track.LoopStartSeconds < 0)
                     throw new InvalidOperationException(
                         Loc.F("Faixa {0:00}: o início do loop não pode ser negativo.", track.TrackNumber));
 
                 if (track.LoopEndSeconds.HasValue &&
-                    track.LoopEndSeconds.Value <= track.LoopStartSeconds)
+                    (!double.IsFinite(track.LoopEndSeconds.Value) || track.LoopEndSeconds.Value <= track.LoopStartSeconds))
                     throw new InvalidOperationException(
                         Loc.F("Faixa {0:00}: o fim do loop precisa ser depois do início.", track.TrackNumber));
             }
@@ -316,6 +335,9 @@ namespace TNC.ModManager
         }
     }
 }
+
+
+
 
 
 

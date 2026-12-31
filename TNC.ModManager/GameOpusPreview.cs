@@ -31,6 +31,16 @@ internal sealed class GameOpusPreview : IWaveProvider, IDisposable
     }
 
     public WaveFormat WaveFormat { get; } = new(48000, 16, 2);
+    internal double DurationSeconds => (end - 40) / 488d * 0.02;
+
+    internal static bool IsGameFile(string path)
+    {
+        using var stream = File.OpenRead(path);
+        Span<byte> header = stackalloc byte[8];
+        return stream.Read(header) == header.Length &&
+            BinaryPrimitives.ReadUInt32LittleEndian(header) == 0x80000001 &&
+            BinaryPrimitives.ReadUInt32LittleEndian(header[4..]) == 0x18;
+    }
 
     public int Read(byte[] buffer, int offset, int count)
     {
@@ -66,4 +76,5 @@ internal sealed class GameOpusPreview : IWaveProvider, IDisposable
         if (decoder is IDisposable disposable) disposable.Dispose();
     }
 }
+
 

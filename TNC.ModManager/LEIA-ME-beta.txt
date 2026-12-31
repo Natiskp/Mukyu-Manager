@@ -1,4 +1,4 @@
-MUKYU MANAGER - BETA 0.1.0
+MUKYU MANAGER - BETA 0.2.0
 ==========================
 
 Gerenciador de mods para Touhou Koumakyou: New Classic (Steam).
@@ -10,7 +10,7 @@ COMO USAR
 2. Na Página Inicial, confira a pasta do Touhou New Classic.
 3. Em Meus Mods, importe um ZIP / 7Z / RAR, marque os mods desejados
    e clique em Salvar. Feche o jogo antes de aplicar alterações.
-4. Em Criar Mods, você pode criar música, efeitos sonoros, textura, texto ou combinar
+4. Ative o modo desenvolvedor nas Configurações. Com o jogo reconhecido, em Criar Mods você pode criar música, efeitos sonoros, imagens, diálogos, texto, ataques ou combinar
    vários tipos de conteúdo em um único pacote.
 5. Em Meus Mods > Editar, carregue um pacote existente nos editores.
    Altere suas faixas, texturas, textos, nome ou capa e salve o pacote.
@@ -25,7 +25,14 @@ COMO USAR
   A conversão automática preserva os parâmetros do DDS original.
 - A tabela de localização permite editar diálogos, finais, menus e outros
   textos por idioma. Preserve marcadores e quebras de linha.
-- Textos desenhados em imagens são editáveis pelo editor de texturas.
+- Textos desenhados em imagens são editáveis pelo editor de imagens.
+- Edite recortes individuais de sprites e elementos da interface, visualize
+  animações e importe ou exporte conjuntos numerados de sprites.
+- Use o editor de áudio para recortar, configurar loops, ajustar o volume e BPM.
+- O editor avançado de diálogos permite alterar retratos, falas e eventos musicais.
+- O editor experimental de ataques permite ajustar parâmetros e visualizar uma
+  simulação. Funções calculadas durante o jogo podem apresentar diferenças.
+- Abra Ajuda ou pressione F1 para consultar as instruções de cada editor.
 - Para manipular os DAT, esta versão utiliza o thdat-nc.exe verificado.
   Se ainda não estiver instalado, o programa baixa a versão verificada do
   repositório do autor e guarda em %LocalAppData%\MukyuManager\Tools.
@@ -33,8 +40,8 @@ COMO USAR
   Se necessário, use Tentar instalar novamente na Página Inicial.
 
 COMO DESFAZER
-Desmarque os mods em Meus Mods e clique em Salvar, ou use Restaurar
-originais. O gerenciador restaura os arquivos registrados em seus backups.
+Use Desativar todos os mods em Meus Mods e clique em Salvar. O gerenciador restaura
+os arquivos registrados em seus backups.
 Se a Steam atualizou o jogo ou algum arquivo sofreu alteração externa,
 confira as mensagens do programa antes de aplicar novamente.
 

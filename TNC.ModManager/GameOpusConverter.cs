@@ -41,9 +41,12 @@ namespace TNC.ModManager
         };
 
         public static ConversionResult ConvertFile(
-            string inputPath, string outputPath, IProgress<double>? progress = null)
+            string inputPath, string outputPath, IProgress<double>? progress = null,
+            double trimStart = 0, double? trimEnd = null, double gain = 1)
         {
             using AudioSource source = AudioSource.Open(inputPath);
+            ISampleProvider provider = AudioSlice.Apply(source.Provider, trimStart, trimEnd, gain);
+            double expectedSeconds = (trimEnd ?? source.TotalSeconds) - trimStart;
 
             IOpusEncoder encoder = OpusCodecFactory.CreateEncoder(
                 SampleRate, Channels, OpusApplication.OPUS_APPLICATION_RESTRICTED_LOWDELAY);
@@ -73,7 +76,7 @@ namespace TNC.ModManager
 
                     while (true)
                     {
-                        int read = ReadFully(source.Provider, samples);
+                        int read = ReadFully(provider, samples);
 
                         if (read == 0)
                             break;
@@ -127,8 +130,8 @@ namespace TNC.ModManager
                             throw new InvalidDataException(
                                 Loc.T("A música é longa demais (o limite é de 20 minutos)."));
 
-                        if (progress != null && frames % 50 == 0 && source.TotalSeconds > 0)
-                            progress.Report(Math.Min(1.0, frames * 0.02 / source.TotalSeconds));
+                        if (progress != null && frames % 50 == 0 && expectedSeconds > 0)
+                            progress.Report(Math.Min(1.0, frames * 0.02 / expectedSeconds));
                     }
 
                     if (frames < 50)
@@ -266,7 +269,14 @@ namespace TNC.ModManager
 
                 try
                 {
-                    if (extension == ".ogg")
+                    if (extension == ".opus" && GameOpusPreview.IsGameFile(path))
+                    {
+                        var opus = new GameOpusPreview(path);
+                        owner = opus;
+                        provider = opus.ToSampleProvider();
+                        total = opus.DurationSeconds;
+                    }
+                    else if (extension == ".ogg")
                     {
                         var vorbis = new VorbisReader(path);
 
@@ -313,4 +323,6 @@ namespace TNC.ModManager
         }
     }
 }
+
+
 

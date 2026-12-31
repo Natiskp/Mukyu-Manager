@@ -10,7 +10,14 @@ internal static class TextureConversion
 {
     internal static void ExportPng(string data, TextureEntry entry, string destination)
     {
-        var image = TexturePreview.Extract(data, entry, 16384).Image;
+        WritePng(TexturePreview.Extract(data, entry, 16384).Image, destination);
+    }
+
+    internal static void ExportPng(string path, string destination) =>
+        WritePng(TexturePreview.Read(path, 16384).Image, destination);
+
+    internal static void WritePng(BitmapSource image, string destination)
+    {
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(image));
         using var output = new MemoryStream();

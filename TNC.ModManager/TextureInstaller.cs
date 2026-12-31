@@ -9,15 +9,20 @@ internal sealed class TextureInstaller(string data, string backups, InstallState
     internal int EffectsApplied { get; private set; }
     internal int TexturesApplied { get; private set; }
     internal int TextChangesApplied { get; private set; }
+    internal int DialogueEditsApplied { get; private set; }
+    internal int AttackChangesApplied { get; private set; }
 
-    internal void Prepare(Dictionary<TextureEntry,string> desired, IReadOnlyCollection<TextChange>? textChanges = null)
+    internal void Prepare(Dictionary<TextureEntry,string> desired, IReadOnlyCollection<TextChange>? textChanges = null, IReadOnlyCollection<DialogueEdit>? dialogueEdits = null, IReadOnlyCollection<AttackChange>? attackChanges = null)
     {
         foreach (var archive in TextureCatalog.Archives)
         {
             var changes = desired.Where(p => p.Key.Archive == archive).ToDictionary();
             state.Textures.TryGetValue(archive, out var record);
             var text = archive == GameText.Entry.Archive ? textChanges ?? Array.Empty<TextChange>() : Array.Empty<TextChange>();
-            bool hasChanges = changes.Count > 0 || text.Count > 0;
+            var dialogues = archive == "th06ST.dat" ? dialogueEdits ?? [] :
+                archive == GameText.Entry.Archive ? (dialogueEdits ?? []).Where(e => e.IsBox).ToArray() : [];
+            var attacks = archive == "th06ST.dat" ? attackChanges ?? [] : [];
+            bool hasChanges = changes.Count > 0 || text.Count > 0 || dialogues.Count > 0 || attacks.Count > 0;
             if (!hasChanges && record == null) continue;
 
             var target = Path.Combine(data, archive);
@@ -28,12 +33,24 @@ internal sealed class TextureInstaller(string data, string backups, InstallState
 
             // Compare o conteúdo das substituições e o DAT instalado antes de reconstruir.
             // Estados antigos não têm este mapa e serão atualizados na próxima aplicação.
-            var fingerprints = changes.ToDictionary(
+            var sourceHashes = changes.ToDictionary(
                 p => p.Key.Name, p => FileUtil.HashFile(p.Value), StringComparer.OrdinalIgnoreCase);
+            var fingerprints = changes.ToDictionary(
+                p => p.Key.Name, p => SoundEffectCatalog.Fingerprint(p.Key, sourceHashes[p.Key.Name]), StringComparer.OrdinalIgnoreCase);
 
             if (text.Count > 0)
                 fingerprints[GameText.Entry.Name] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
                     System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(text.OrderBy(t => t.Key, StringComparer.Ordinal).ThenBy(t => t.Language, StringComparer.Ordinal))));
+
+            if (dialogues.Count > 0)
+                fingerprints["dialogue-patch"] = (dialogues.Any(edit => edit.IsPortrait) ? "portrait-v2:" : "") +
+                    Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                        System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(dialogues)));
+
+            if (attacks.Count > 0)
+                fingerprints["attack-patch"] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                    System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(attacks.OrderBy(change => change.Stage)
+                        .ThenBy(change => change.CommandOffset).ThenBy(change => change.FieldOffset))));
 
             if (hasChanges &&
                 before == record.InstalledSha256 &&
@@ -59,10 +76,12 @@ internal sealed class TextureInstaller(string data, string backups, InstallState
             {
                 temp ??= Directory.CreateTempSubdirectory("Mukyu-");
                 source = Path.Combine(temp.FullName, archive);
-                TextureCatalog.Build(backup, source, changes, text);
+                TextureCatalog.Build(backup, source, changes, text, dialogues, attacks);
                 TextChangesApplied += text.Count;
+                AttackChangesApplied += attacks.Count;
+                if (archive == "th06ST.dat") DialogueEditsApplied += dialogues.Count;
                 foreach (var (entry, file) in changes)
-                    if (FileUtil.HashFile(file) != fingerprints[entry.Name])
+                    if (FileUtil.HashFile(file) != sourceHashes[entry.Name])
                         throw new IOException(Loc.T("O arquivo foi alterado fora do Mukyu Manager. ") + file);
                 EffectsApplied += changes.Keys.Count(SoundEffectCatalog.IsEffect);
                 TexturesApplied += changes.Keys.Count(entry => !SoundEffectCatalog.IsEffect(entry));
@@ -97,6 +116,7 @@ internal sealed class TextureInstaller(string data, string backups, InstallState
 
     public void Dispose() => temp?.Delete(true);
 }
+
 
 
 

@@ -32,6 +32,8 @@ internal static class ModEditing
             string relative = Path.GetRelativePath(original, file);
             if (MusicModScanner.IsTrackFileName(name) || MusicModScanner.IsPosFileName(name) ||
                 name.Equals(GameText.PatchName, StringComparison.OrdinalIgnoreCase) ||
+                name.Equals(DialogueScript.PatchName, StringComparison.OrdinalIgnoreCase) ||
+                name.Equals(AttackPatch.PatchName, StringComparison.OrdinalIgnoreCase) ||
                 SoundEffectCatalog.IsEffect(new TextureEntry(parent, name)) ||
                 (name.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) &&
                  TextureCatalog.Archives.Contains(parent, StringComparer.OrdinalIgnoreCase)) ||

@@ -13,6 +13,50 @@ public partial class MainWindow
         public string Language { get; } = language;
         public string Original { get; } = original;
         public string Category { get; } = GetTextCategory(key);
+        public string Speaker { get; set; } = "";
+        public string Expression { get; set; } = "";
+        public string DialogueOrder { get; set; } = "";
+        public string DialogueMusic { get; set; } = "";
+        private bool portraitChanged;
+        public bool PortraitChanged
+        {
+            get => portraitChanged;
+            set
+            {
+                if (portraitChanged == value) return;
+                portraitChanged = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DialogueChangeLabel)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasDialogueChanges)));
+            }
+        }
+        private bool portraitSaved;
+        public bool PortraitSaved
+        {
+            get => portraitSaved;
+            set
+            {
+                if (portraitSaved == value) return;
+                portraitSaved = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DialogueChangeLabel)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasDialogueChanges)));
+            }
+        }
+        private System.Windows.Media.Imaging.BitmapSource? savedPortraitImage;
+        public System.Windows.Media.Imaging.BitmapSource? SavedPortraitImage
+        {
+            get => savedPortraitImage;
+            set
+            {
+                if (savedPortraitImage == value) return;
+                savedPortraitImage = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SavedPortraitImage)));
+            }
+        }
+        public bool HasDialogueChanges => Value != Original || PortraitChanged || PortraitSaved;
+        public string DialogueChangeLabel => PortraitSaved
+            ? Loc.T(Value != Original ? "Texto e retrato salvo" : "Retrato salvo")
+            : Value != Original ? Loc.T(PortraitChanged ? "Texto e retrato" : "Texto alterado")
+            : PortraitChanged ? Loc.T("Retrato alterado") : "";
         private string value = original;
         public string Value
         {
@@ -22,6 +66,8 @@ public partial class MainWindow
                 if (this.value == value) return;
                 this.value = value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DialogueChangeLabel)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasDialogueChanges)));
             }
         }
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -95,7 +141,7 @@ public partial class MainWindow
         var strings = await RunTextureWork(() => GameText.ReadOriginalArchive(data, AppDataFolder));
         gameTextRows = strings.SelectMany(p => p.Value.Select(l => new TextRow(p.Key, l.Key, l.Value))).ToList();
         foreach (var row in gameTextRows)
-            row.PropertyChanged += (_, _) => UpdateGameTextCount();
+            row.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(TextRow.Value)) UpdateGameTextCount(); };
         TextLanguageBox.ItemsSource = gameTextRows.Select(r => r.Language).Distinct().Order().ToArray();
         TextLanguageBox.SelectedItem = Loc.English ? "en" : "pt-BR";
         if (TextLanguageBox.SelectedIndex < 0) TextLanguageBox.SelectedIndex = 0;
@@ -112,6 +158,12 @@ public partial class MainWindow
         string filter = GameTextFilter.Text.Trim();
         string? language = TextLanguageBox.SelectedItem as string;
         string category = (GameTextCategoryBox.SelectedItem as GameTextCategory)?.Id ?? "all";
+        if (dialogueMode)
+        {
+            ShowDialogueRows(language, filter);
+            UpdateGameTextCount();
+            return;
+        }
         GameTextGrid.ItemsSource = gameTextRows.Where(r => r.Language == language &&
             (category == "all" || r.Category == category) &&
             (r.Key.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
@@ -139,30 +191,44 @@ public partial class MainWindow
     private void BrowseTextIcon_Click(object sender, RoutedEventArgs e) => BrowseModImage(TextModIcon);
     private void ClearTextIcon_Click(object sender, RoutedEventArgs e) => TextModIcon.Clear();
 
-    private void CreateTextMod_Click(object sender, RoutedEventArgs e)
+    private async void CreateTextMod_Click(object sender, RoutedEventArgs e)
     {
-        if (editingModFolder != null) { BackToCombinedDraft_Click(sender, e); return; }
+        if (IsCombinedDraft) { BackToCombinedDraft_Click(sender, e); return; }
         try
         {
             GameTextGrid.CommitEdit(DataGridEditingUnit.Cell, true);
             GameTextGrid.CommitEdit(DataGridEditingUnit.Row, true);
             var changes = gameTextRows.Where(r => r.Original != r.Value)
                 .Select(r => new TextChange(r.Key, r.Language, r.Value)).ToArray();
+            var portraits = pendingTextures.Where(p => dialogueTextureEntries.Contains(p.Entry)).ToArray();
+            var tracks = pendingTracks.Where(IsDialogueTrack).ToArray();
+            var dialogues = pendingDialogueEdits.ToArray();
             var name = ModCreator.SanitizeName(TextModName.Text).TrimStart('.');
             if (string.IsNullOrWhiteSpace(name)) throw new InvalidOperationException(Loc.T("Digite o nome do mod."));
-            if (changes.Length == 0) throw new InvalidOperationException(Loc.T("Altere pelo menos um texto."));
-            if (changes.Any(c => c.Value == null || c.Value.Contains('\0'))) throw new InvalidDataException(Loc.T("Texto inválido."));
-            var temp = Directory.CreateDirectory(Path.Combine(ModsFolder, ".create-" + Guid.NewGuid()));
-            try
-            {
-                FileUtil.WriteJsonAtomic(Path.Combine(temp.FullName, GameText.PatchName), changes);
-                if (!string.IsNullOrWhiteSpace(TextModIcon.Text)) ModIcon.SaveToMod(TextModIcon.Text, temp.FullName);
-                Directory.Move(temp.FullName, Path.Combine(ModsFolder, $"{name}_{DateTime.Now:yyyyMMdd_HHmmss}"));
-            }
-            finally { if (Directory.Exists(temp.FullName)) temp.Delete(true); }
+            if (changes.Length + portraits.Length + tracks.Length + dialogues.Length == 0)
+                throw new InvalidOperationException(Loc.T("Adicione conteúdo ao mod."));
+
+            var request = new ModCreateRequest(name, tracks.Select(p => p.Request).ToArray(), TextModIcon.Text.Trim(),
+                portraits.Select(p => new ModTextureRequest(p.Entry, p.Path)).ToArray(), changes, DialogueEdits: dialogues);
+            string root = ModsFolder;
+            textureBusy = true;
+            IsEnabled = false;
+            StopAudioPreview();
+            GameTextStatus.Text = Loc.T("Criando mod…");
+            try { await RunTextureWork(() => ModCreator.Create(request, root)); }
+            finally { textureBusy = false; IsEnabled = true; }
+
             foreach (var row in gameTextRows) row.Value = row.Original;
+            foreach (var portrait in portraits) pendingTextures.Remove(portrait);
+            foreach (var track in tracks) pendingTracks.Remove(track);
+            dialogueTextureEntries.Clear();
+            dialogueTrackKeys.Clear();
+            pendingDialogueEdits.Clear();
+            if (pendingTextures.Count == 0) CleanupTextureDraft();
             TextModName.Clear();
             TextModIcon.Clear();
+            UpdatePendingUi();
+            RefreshPendingTextures();
             ShowGameText();
             LoadImportedMods();
             GameTextStatus.Text = Loc.T("Vá em Meus Mods, marque o mod e clique em Salvar.");
@@ -170,7 +236,3 @@ public partial class MainWindow
         catch (Exception ex) { MessageBox.Show(ex.Message, Loc.T("Criar texto")); }
     }
 }
-
-
-
-

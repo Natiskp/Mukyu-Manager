@@ -1,4 +1,4 @@
-Mukyu Manager 0.1.0 Beta — Windows x64
+Mukyu Manager 0.2.0 Beta — Windows x64
 
 Third-party software included in MukyuManager.exe:
 .NET Runtime / Windows Desktop 10.0.15 — Microsoft and contributors (MIT)

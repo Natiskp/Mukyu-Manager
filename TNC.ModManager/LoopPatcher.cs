@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Security.Cryptography;
 
 namespace TNC.ModManager
@@ -158,11 +158,11 @@ namespace TNC.ModManager
             byte[]? baseBytes,
             InstallState state,
             InstallResult result,
-            Action saveState)
+            Action saveState, bool requireRestoration = false)
         {
             if (loops.Count == 0 || baseBytes == null)
             {
-                RestoreIfNeeded(state, result, saveState);
+                RestoreIfNeeded(state, result, saveState, requireRestoration);
                 return;
             }
 
@@ -222,7 +222,7 @@ namespace TNC.ModManager
             result.LoopsApplied = loops.Count;
         }
 
-        private void RestoreIfNeeded(InstallState state, InstallResult result, Action saveState)
+        private void RestoreIfNeeded(InstallState state, InstallResult result, Action saveState, bool requireRestoration)
         {
             MdRecord? rec = state.Md;
 
@@ -256,6 +256,7 @@ namespace TNC.ModManager
                     }
                     else
                     {
+                        if (requireRestoration) throw new IOException(Loc.T("Backup inválido. ") + backupPath);
                         result.Messages.Add(
                             Loc.T("th06MD.dat: o backup não foi encontrado ou está corrompido. ") +
                             Loc.T("Use \"Verificar integridade dos arquivos locais\" na Steam ") +
